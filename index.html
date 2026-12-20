@@ -110,7 +110,7 @@ input[type=range] { width: 100%; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v23 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v24 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -322,7 +322,7 @@ input[type=range] { width: 100%; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v23";
+const APP_VER = "v24";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -1913,13 +1913,24 @@ function scheduleDemo() {
   synthCtx.resume();
   const t0 = synthCtx.currentTime + 0.05;
   lane.demoT0 = t0;
-  demoVoices = [];
-  for (const it of lane.items)
-    for (const e of itemParts(it.id)) demoVoices.push(...harpVoice(synthCtx, midiToFreq(e.midi), t0 + it.t, Math.max(0.08, it.len * 0.95), 0.1 / Math.sqrt(itemParts(it.id).length)));
+  demoVoices = []; lane.demoNext = 0;
+  demoSchedule();
 }
-function stopDemo() { for (const o of demoVoices) { try { o.stop(); } catch {} } demoVoices = []; }
+/** Create the sound for notes in the next ~1.5 s only. Building a whole song's worth of audio nodes up front
+ *  (over a thousand for Lazy) is too much for a phone's audio engine and it went silent. */
+function demoSchedule() {
+  const t0 = lane.demoT0, horizon = synthCtx.currentTime - t0 + 1.5;
+  while (lane.demoNext < lane.items.length && lane.items[lane.demoNext].t < horizon) {
+    const it = lane.items[lane.demoNext++], parts = itemParts(it.id);
+    const at = Math.max(synthCtx.currentTime + 0.01, t0 + it.t);
+    for (const e of parts) demoVoices.push({ end: at + it.len, nodes: harpVoice(synthCtx, midiToFreq(e.midi), at, Math.max(0.08, it.len * 0.95), 0.1 / Math.sqrt(parts.length)) });
+  }
+  const now = synthCtx.currentTime; demoVoices = demoVoices.filter(v => v.end > now - 0.2);   // forget finished voices
+}
+function stopDemo() { for (const v of demoVoices) for (const o of v.nodes) { try { o.stop(); } catch {} } demoVoices = []; }
 function demoTick(now, dt) {
   lane.songT = synthCtx ? synthCtx.currentTime - lane.demoT0 : lane.songT + dt;   // follow the audio clock
+  if (synthCtx) demoSchedule();
   while (lane.items[lane.cur] && lane.songT >= lane.items[lane.cur].t) {
     const it = lane.items[lane.cur]; it.state = 1; it.hitSongT = it.t; it.done = false; lane.cur++;
     lane.bursts.push({ parts: itemParts(it.id), t: now });

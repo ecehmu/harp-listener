@@ -2,7 +2,7 @@
    - Pre-caches the app shell so it opens offline.
    - Caches the pitchy library from the CDN the first time it loads.
    - Bump CACHE_VERSION whenever you change any file, so phones pick up the update. */
-const CACHE_VERSION = 'harp-listener-v23';
+const CACHE_VERSION = 'harp-listener-v24';
 const APP_SHELL = [
   './',
   './index.html',
