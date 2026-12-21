@@ -110,7 +110,7 @@ input[type=range] { width: 100%; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v24 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v30 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -154,14 +154,19 @@ input[type=range] { width: 100%; }
     <button id="laneBtn" type="button" class="chip" style="flex:1">🎮 Falling notes</button>
   </div>
   <select id="laneMode" class="chip" style="width:100%;margin-top:6px" aria-label="Falling notes mode">
-    <option value="learn">🐢 Learn: waits for you, no timer</option>
-    <option value="timed">⏱ Timed: keeps going at the BPM</option>
-    <option value="arcade">🕹 Arcade: score, combo, high score</option>
+    <option value="learn">🐢 Teaching: waits for you, gives hints</option>
+    <option value="arcade">🕹 Arcade: keeps going, score, combo, high score</option>
+    <option value="ear">👂 Play by ear: hear a phrase, play it back without tiles</option>
   </select>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Strict: an extra note sounding (e.g. 5 leaking into 4) counts as a miss</label>
+  <div id="streakLine" class="muted" style="font-size:.8rem;margin:2px 0"></div>
+  <div id="heat" style="display:flex;flex-wrap:wrap;gap:2px;margin:4px 0"></div>
+  <button id="weakBtn" type="button" class="chip" style="width:100%;margin-top:4px;display:none">🎯 Practice my weak spot</button>
   <button id="hearBtn" type="button" class="chip" style="width:100%;margin-top:6px">▶ Hear it first (the app plays it with the tiles)</button>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0">Harp sound (middle = like a real recording): soft <input id="bright" type="range" min="0" max="100" step="10" style="width:45%;vertical-align:middle"> harsh/bluesy</label>
   <details id="loopBox" style="margin-top:8px">
     <summary>🔁 Loop &amp; speed trainer</summary>
-    <label class="muted" style="display:block;margin:6px 0"><input id="loopOn" type="checkbox"> Loop a section and speed up after each clean run (Timed / Arcade)</label>
+    <label class="muted" style="display:block;margin:6px 0"><input id="loopOn" type="checkbox"> Loop a section and speed up after each clean run (Arcade)</label>
     <label class="muted">From note <b id="loopFromVal">1</b>: <span id="loopFromTab"></span></label>
     <input id="loopFrom" type="range" min="1" max="10" value="1">
     <label class="muted">To note <b id="loopToVal">10</b>: <span id="loopToTab"></span></label>
@@ -189,7 +194,9 @@ input[type=range] { width: 100%; }
     <input id="metroVol" type="range" min="0" max="100" step="5" value="60">
     <label class="muted">Input delay compensation: <b id="latVal">90</b> ms</label>
     <input id="lat" type="range" min="0" max="300" step="10" value="90">
-    <p class="muted" style="font-size:.75rem;margin:4px 0 0">Phones hear your note a little late (often 60–150 ms). If Timed/Arcade says you're always late, raise this. Use headphones for the metronome so the mic doesn't hear it.</p>
+    <p class="muted" style="font-size:.75rem;margin:4px 0 0">Phones hear your note a little late (often 60–150 ms). If Arcade says you're always late, raise this, or let the tap-along test set it. Use headphones for the metronome so the mic doesn't hear it.</p>
+    <button id="tapCal" type="button" class="chip" style="width:100%;margin-top:6px">🥁 Tap-along delay test (play a short note on each click)</button>
+    <p id="tapOut" class="muted" style="font-size:.8rem;margin:4px 0 0"></p>
   </details>
   <details id="songBox" style="margin-top:10px">
     <summary>✏️ My songs (type your own tab)</summary>
@@ -231,6 +238,17 @@ input[type=range] { width: 100%; }
       <span><i style="background:#9b6cf0"></i>overblow/draw</span><span><i style="background:#ef5b5b"></i>missed</span>
     </div>
     <div id="laneScore" class="muted"></div>
+  </div>
+  <div id="earBox" style="display:none;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px">
+    <div id="earHead" style="font-weight:700"></div>
+    <div id="earTiles" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;min-height:34px"></div>
+    <div id="earMsg" class="muted" style="font-size:.85rem;min-height:1.2em"></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="earReplay" type="button" class="chip">🔁 Replay</button>
+      <button id="earHint" type="button" class="chip">💡 Hint</button>
+      <button id="earSkip" type="button" class="chip">⏭ Skip</button>
+      <button id="earStop" type="button" class="chip">⏹ Stop</button>
+    </div>
   </div>
   <div id="takeBox" style="display:none;margin-top:10px">
     <div class="row" style="justify-content:space-between"><strong>📈 Your take</strong>
@@ -322,7 +340,7 @@ input[type=range] { width: 100%; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v24";
+const APP_VER = "v30";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -981,6 +999,10 @@ function harpShow(midi) {
 const EXERCISES = {
   singles:   { name: 'Single notes: blow & draw 1–10', level: 1, tip: 'Clean single notes first. Lips relaxed, tongue low, open throat.',
                tab: '1 -1 2 -2 3 -3 4 -4 5 -5 6 -6 7 -7 8 -8 9 -9 10 -10' },
+  isolate:   { name: 'Clean single notes (no leaking)', level: 1, tip: 'Hold each note and keep the neighbour holes silent. The app warns you when a second hole sounds.',
+               tab: '1.. -1.. 2.. -2.. 3.. -3.. 4.. -4.. 5.. -5.. 6.. -6.. 7.. -7.. 8.. -8..' },
+  octaves:   { name: 'Octave jumps', level: 2, tip: 'Same note, one octave apart. Move your mouth, not your head, and land cleanly.',
+               tab: '1 4 1 4 2 5 2 5 3 6 3 6 -1 -4 -1 -4 4 7 4 7 5 8 5 8 6 9 6 9 -4 -8 -4 -8' },
   leaps:     { name: 'Hole jumps (accuracy)', level: 1, tip: 'Land on the hole cleanly without sliding through the others.',
                tab: '4 6 4 8 4 -4 -6 -4 -8 -4 1 4 7 10 7 4 1' },
   major1st:  { name: 'Major scale, 1st position (holes 4–7)', level: 1, tip: 'The "Do-Re-Mi" of the harp. 7: draw comes before blow.',
@@ -1154,12 +1176,19 @@ function parseNote(t) {
  * Returns { ids: ['4-draw-0', '4-blow-0/3-blow-0', ...], beats: [1, 3, ...], bad: [...] }.
  */
 function parseTab(text) {
-  const ids = [], beats = [], bad = [];
-  for (const raw of text.replace(/#.*$/gm, ' ').replace(/[|,;]/g, ' ').split(/\s+/).filter(Boolean)) {
+  const ids = [], beats = [], bad = [], at = [];
+  for (let raw of text.replace(/#.*$/gm, ' ').replace(/[|,;]/g, ' ').split(/\s+/).filter(Boolean)) {
+    // optional timing: "-4'@12.35" = starts 12.35 s into the recording the tab was timed to
+    const tm = raw.match(/@(\d+(?:\.\d+)?)$/); if (tm) raw = raw.slice(0, tm.index);
     const dots = (raw.match(/\.+$/) || [''])[0].length;
     const parts = raw.replace(/\.+$/, '').split('/').map(parseNote);
     if (!parts.length || parts.some(x => !x)) { bad.push(raw); continue; }
-    ids.push(parts.join('/')); beats.push(1 + dots);
+    ids.push(parts.join('/')); beats.push(1 + dots); at.push(tm ? +tm[1] : null);
+  }
+  // Timed tab: every note has @time. Length = until the next note (at most 1.5 s).
+  if (ids.length && at.every(t => t != null)) {
+    const times = at.map((t, i) => ({ t, len: i + 1 < at.length ? Math.max(0.08, Math.min(1.5, at[i + 1] - t - 0.02)) : 0.5 }));
+    return { ids, beats, bad, times, timed: true };
   }
   return { ids, beats, bad };
 }
@@ -1293,20 +1322,23 @@ $('bpm').addEventListener('input', e => { bpm = +e.target.value; $('bpmVal').tex
 let latencyMs = +(localStorage.getItem('hl.lat') ?? 90);
 $('lat').value = latencyMs; $('latVal').textContent = latencyMs;
 $('lat').addEventListener('input', e => { latencyMs = +e.target.value; $('latVal').textContent = latencyMs; localStorage.setItem('hl.lat', latencyMs); });
-$('laneMode').value = localStorage.getItem('hl.laneMode') || 'learn';
-$('laneMode').addEventListener('change', e => { localStorage.setItem('hl.laneMode', e.target.value); if (lane) startLane(); });
+$('laneMode').value = ({ timed: 'arcade' })[localStorage.getItem('hl.laneMode')] || localStorage.getItem('hl.laneMode') || 'learn';
+$('laneMode').addEventListener('change', e => { localStorage.setItem('hl.laneMode', e.target.value); if (lane) startLane(); if (ear) stopEar(); });
+$('strictOn').checked = localStorage.getItem('hl.strict') === '1';
+$('strictOn').addEventListener('change', e => localStorage.setItem('hl.strict', e.target.checked ? '1' : '0'));
 let best = {};
 try { best = JSON.parse(localStorage.getItem('hl.best') || '{}'); } catch { best = {}; }
 
+const REST_MAX = 1.2;
 function relayTimes() {        // note times in seconds: from the MIDI timing, or from beats × BPM for tabs
   const f = lane.speedF || 1;                       // loop trainer speed (1 = 100%)
   const spb = 60 / (bpm * f); let t = LEAD;
   const t0 = lane.items[0]?.srcT ?? 0, sp = songSpeed / 100 * f;
-  // MIDI songs: real timing, but rests longer than 3 s are shortened so you don't wait in silence.
+  // MIDI songs: real timing, but long rests (where the band plays and the harp is silent) are cut to 1.2 s.
   let shift = 0, prevEnd = null;
   for (const it of lane.items) {
     if (it.srcT == null) continue;
-    if (prevEnd != null && it.srcT - prevEnd > 3) shift += it.srcT - prevEnd - 3;
+    if (prevEnd != null && it.srcT - prevEnd > REST_MAX) shift += it.srcT - prevEnd - REST_MAX;
     it.t = LEAD + (it.srcT - t0 - shift) / sp;
     prevEnd = Math.max(prevEnd ?? 0, it.srcT + it.srcLen);
   }
@@ -1334,6 +1366,10 @@ function startLane(demo = false) {
            lastHitAt: 0, lastHitMidi: null, bursts: [], holdSum: 0, holdN: 0,
            speedF: looping ? trainer.speed / 100 : 1, looping, trace: [] };
   metroResync(LEAD);
+  if (mode === 'arcade' && !metro.on && ctx) {           // count-in: 3 clicks before the first note
+    const spb = Math.max(0.4, 60 / bpm), t0 = ctx.currentTime + LEAD;
+    for (let k = 3; k >= 1; k--) if (LEAD - k * spb > 0.1) click(t0 - k * spb, k === 3);
+  }
   relayTimes();
   // Fall speed: fast enough that even short notes make readable tiles (about 40 px for a typical note).
   const lens = lane.items.map(it => it.len).sort((a, b) => a - b), typical = lens[lens.length >> 1] || 0.5;
@@ -1357,7 +1393,11 @@ function stopLane(msg) {
   if (L && L.mode !== 'demo') finishTake(L);
   if (msg) $('laneScore').innerHTML = msg; else $('laneBox').style.display = 'none';
 }
-$('laneBtn').addEventListener('click', () => lane ? stopLane() : startLane());
+$('laneBtn').addEventListener('click', () => {
+  if (ear) { stopEar(); return; }
+  if (lane) { stopLane(); return; }
+  if ($('laneMode').value === 'ear') startEar(); else startLane();
+});
 
 function laneTick(now) {
   requestAnimationFrame(laneTick);
@@ -1371,21 +1411,23 @@ function laneTick(now) {
   const lat = latencyMs / 1000;
   if (it) {
     const playing = currentMidi != null && itemParts(it.id).some(e => e.midi === currentMidi);
-    // When did you START this note? (last loudness attack or note change)
-    const attack = Math.max(onsetAt, noteChangeAt);
-    // A note counts once per attack: holding -2 won't clear a row of -2 tiles.
-    const fresh = attack > lane.lastHitAt || currentMidi !== lane.lastHitMidi;
+    // When did you START this note? Normally the last loudness attack or note change. But when the note you
+    // are on belonged to the tile you just hit (a repeat like -2 -2, or a chord like -2/-1 where the pitch
+    // flickers between its two notes), a pitch change is not a new note: only a real re-attack counts.
+    const fromLast = lane.lastHitSet?.has(currentMidi);
+    const attack = fromLast ? onsetAt : Math.max(onsetAt, noteChangeAt);
+    const fresh = attack > lane.lastHitAt + 40;
     const attackT = lane.songT - (now - attack) / 1000 - lat;   // song time when you started it
     const reach = it.t - lane.songT;                             // seconds until the tile reaches the line
     const ok = wait
       ? reach <= win                                             // Learn: tile must be at (or near) the line
       : attackT >= it.t - win && attackT <= it.t + Math.max(win, it.len * 0.6);
     if (playing && fresh && ok && now - attack >= 60) {          // hit!
-      it.state = 1; it.hitAt = now; it.hitSongT = lane.songT; lane.hits++; lane.cur++;
-      lane.lastHitAt = now; lane.lastHitMidi = currentMidi;
+      it.state = 1; it.hitAt = now; it.hitSongT = lane.songT; lane.hits++; lane.cur++; it.xN = 0; it.xF = 0;
+      lane.lastHitAt = now; lane.lastHitMidi = currentMidi; lane.lastHitSet = new Set(itemParts(it.id).map(e => e.midi));
       lane.bursts.push({ parts: itemParts(it.id), t: now });
       it.err = attackT - it.t;                                    // timing drift, for the take chart
-      if (!wait) grade(attackT - it.t, win);
+      if (!wait) { grade(attackT - it.t, win); it.grade = lane.lastGrade; it.mult = lane.lastMult; }
     } else if (!wait && lane.songT - lat > it.t + Math.max(win, it.len * 0.6)) {   // too late
       it.state = 2; lane.misses++; lane.cur++; lane.combo = 0;
       lane.flash = { text: 'MISS', col: '#ef5b5b', t: now };
@@ -1408,6 +1450,12 @@ function laneTick(now) {
       if (h.len >= 0.4 && (!lane.flash || now - lane.flash.t > 400)) lane.flash = { text: `hold ${Math.round(pct * 100)}%`, col: pct > 0.8 ? '#3ecf8e' : '#f5b942', t: now };
     }
   }
+  // Extra-note check: for 350 ms after a hit, look for a neighbour hole sounding at the same time.
+  for (let i = Math.max(0, lane.cur - 3); i < lane.cur; i++) {
+    const h = lane.items[i];
+    if (h.state !== 1 || h.extraDone || now - h.hitAt > 350) { if (h.state === 1 && !h.extraDone && now - h.hitAt > 350) finishExtra(h, i); continue; }
+    const x = extraNote(itemParts(h.id)); h.xF++; if (x) { h.xN++; h.xName = x; }
+  }
   // Advance song time (in wait mode, stop at the line until the note is played).
   const next = lane.items[lane.cur];
   lane.songT += dt;
@@ -1417,22 +1465,74 @@ function laneTick(now) {
   else $('laneScore').textContent = `${lane.cur}/${lane.items.length} · hits ${lane.hits}${wait ? '' : ' · missed ' + lane.misses}`;
 }
 
-/** Arcade/Timed grading: how close to the beat was the note's start? */
+/** Is a neighbouring hole sounding along with the target? Looks for its fundamental in the spectrum
+ *  (ignoring frequencies that are just overtones of the notes you should be playing). Returns its tab label or null. */
+let specBuf = null;
+function extraNote(parts) {
+  if (!analyser || !parts.length) return null;
+  const n = analyser.frequencyBinCount;
+  if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
+  analyser.getFloatFrequencyData(specBuf);
+  const hz = ctx.sampleRate / analyser.fftSize;
+  const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; };
+  const tgt = parts.map(e => midiToFreq(e.midi)), ref = Math.max(...tgt.map(level));
+  if (ref < -75) return null;                                   // too quiet to judge
+  const holes = new Set(parts.map(e => e.hole)), blow = ['blow', 'blowbend', 'overblow'].includes(parts[0].tech);
+  for (const e of harpMap) {
+    if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
+    const f = midiToFreq(e.midi);
+    if (tgt.some(t => { const r = f / t; return Math.abs(r - Math.round(r)) < 0.04 && Math.round(r) >= 1; })) continue;   // just an overtone
+    if (tgt.some(t => Math.abs(f - t) < hz * 2.5)) continue;     // too close to tell apart at this resolution
+    if (level(f) > ref - 18) return tabLabel(e);
+  }
+  return null;
+}
+/** After the check window: was an extra note there most of the time? Apply the mode's rule. */
+function finishExtra(h, idx) {
+  h.extraDone = true;
+  if (!h.xF || h.xN / h.xF < 0.5) return;
+  h.extra = true; lane.extras = (lane.extras || 0) + 1;
+  const want = itemParts(h.id).map(tabLabel).join('/');
+  const now = performance.now();
+  if ($('strictOn').checked) {
+    if (lane.mode === 'learn') {        // play it again, cleanly
+      h.state = 0; h.extraDone = false; lane.hits--; lane.cur = idx; lane.lastHitAt = now;
+      for (let k = idx + 1; k < lane.items.length; k++) if (lane.items[k].state === 1) { lane.items[k].state = 0; lane.hits--; }
+    } else { h.state = 2; lane.hits--; lane.misses++; lane.combo = 0; }
+    lane.flash = { text: `✗ ${h.xName} also sounded`, col: '#ef5b5b', t: now };
+  } else if (lane.mode === 'arcade') {
+    if (h.grade === 'PERFECT') { lane.score -= 30 * h.mult; lane.perfect--; lane.great++; }
+    lane.combo = Math.max(0, lane.combo - 4);
+    lane.flash = { text: `extra note (${h.xName}): −bonus`, col: '#f5b942', t: now };
+  } else {
+    lane.flash = { text: `${h.xName} was also sounding, try to isolate the ${want}`, col: '#f5b942', t: now };
+    lane.flash.long = true;
+  }
+}
+/** Arcade grading: how close to the beat was the note's start? */
 function grade(err, win) {
   const a = Math.abs(err);
   const [txt, col, pts] = a <= 0.07 ? ['PERFECT', '#3ecf8e', 100] : a <= 0.15 ? ['GREAT', '#5aa9ff', 70] : ['GOOD', '#f5b942', 40];
   lane.combo++; lane.maxCombo = Math.max(lane.maxCombo, lane.combo);
   const mult = Math.min(4, 1 + Math.floor(lane.combo / 8));
   lane.score += pts * mult;
-  lane[txt.toLowerCase()]++;
+  lane[txt.toLowerCase()]++; lane.lastGrade = txt; lane.lastMult = mult;
   const ms = Math.round(err * 1000);
   lane.flash = { text: `${txt}${a > 0.03 ? (ms > 0 ? ` +${ms}ms late` : ` ${ms}ms early`) : ''}`, col, t: performance.now() };
 }
 function finishLane() {
   const L = lane, n = L.items.length, pct = Math.round(L.hits / n * 100);
   const secs = Math.round((performance.now() - L.startWall) / 1000);
+  for (let i = 0; i < n; i++) if (L.items[i].state === 1 && !L.items[i].extraDone) finishExtra(L.items[i], i);
   let msg = `<b>🎉 Finished</b> in ${fmtTime(secs)}: ${L.hits}/${n} notes (${pct}%)${L.misses ? `, ${L.misses} missed` : ''}` +
     (L.holdN ? `, notes held ${Math.round(L.holdSum / L.holdN * 100)}% of their length on average.` : '.');
+  // which notes went wrong (by tab), and extra notes
+  const missed = {};
+  for (const it of L.items) if (it.state !== 1) { const k = itemParts(it.id).map(tabLabel).join('/'); missed[k] = (missed[k] || 0) + 1; }
+  const mk = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (mk.length) msg += `<br>Missed most: ${mk.map(([k, c]) => `<b>${k}</b>×${c}`).join(', ')}.`;
+  if (L.extras) msg += ` ${L.extras} note(s) had a neighbour hole leaking in.`;
+  recordStats(L); recordPractice(secs);
   if (L.mode === 'arcade') {
     const key = `${L.label}|${harp.key}|${harp.tuning}`, prevBest = best[key] || 0;
     msg += `<br>Score <b>${L.score}</b> · max combo ${L.maxCombo} · ${L.perfect} perfect, ${L.great} great, ${L.good} good.`;
@@ -1530,8 +1630,8 @@ function drawLane() {
     g.textAlign = 'center'; g.font = '800 48px system-ui'; g.fillStyle = 'rgba(255,255,255,.85)';
     g.fillText(Math.ceil(LEAD - lane.songT), W / 2, hitY / 2);
   }
-  if (lane.flash && performance.now() - lane.flash.t < 600) {
-    g.textAlign = 'center'; g.font = '800 20px system-ui'; g.fillStyle = lane.flash.col;
+  if (lane.flash && performance.now() - lane.flash.t < (lane.flash.long ? 2200 : 600)) {
+    g.textAlign = 'center'; g.font = `800 ${lane.flash.text.length > 26 ? 14 : 20}px system-ui`; g.fillStyle = lane.flash.col;
     g.fillText(lane.flash.text, W / 2, hitY - 40);
   }
   // on-screen harmonica
@@ -1862,30 +1962,55 @@ let synthCtx = null, demoVoices = [];
    that only starts once the note is held. All synthesised here, no samples. */
 let reedWave = null, breathBuf = null;
 function reedSetup(ac) {
-  if (reedWave && reedWave.ctx === ac) return;
-  // harmonic recipe of a reed: strong 1st-4th, then falling off, with odd harmonics a bit weaker (half-closed reed slot)
-  const N = 24, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
-  for (let k = 1; k <= N; k++) im[k] = (k <= 4 ? [0, 1, 0.85, 0.6, 0.55][k] : 0.5 / Math.pow(k - 2, 0.9)) * (k % 2 && k > 2 ? 0.7 : 1);
-  reedWave = { ctx: ac, w: ac.createPeriodicWave(re, im) };
+  const B = harpBright / 100;
+  if (reedWave && reedWave.ctx === ac && reedWave.B === B) return;
+  // Harmonic levels (dB below the fundamental) measured from a real harmonica recording of Lazy (G4 notes):
+  // a smooth fall-off with no odd/even pattern. The slider tilts it: 50 = like the recording, higher = more edge.
+  const REF = [0, -8, -11, -17, -17, -24, -31, -34, -33, -33, -39, -37];
+  const N = 40, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+  for (let k = 1; k <= N; k++) {
+    const db = (k <= REF.length ? REF[k - 1] : -37 - (k - 12) * 0.6) + (B - 0.5) * 2 * Math.min(k - 1, 12) * 1.2;
+    im[k] = Math.pow(10, db / 20);
+    re[k] = 0;
+  }
+  reedWave = { ctx: ac, B, w: ac.createPeriodicWave(re, im) };
+  if (breathBuf && breathBuf.sampleRate === ac.sampleRate) return;
   breathBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = breathBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+let harpBright = +(localStorage.getItem('hl.bright2') ?? 50);
+const gritCache = {};
+$('bright').value = harpBright;
+$('bright').addEventListener('input', () => { harpBright = +$('bright').value; try { localStorage.setItem('hl.bright2', harpBright); } catch {} });
+$('bright').addEventListener('change', () => {   // short preview: 4 draw then 4 draw bent
+  synthCtx ??= new AudioContext(); synthCtx.resume(); const t = synthCtx.currentTime + 0.05;
+  harpVoice(synthCtx, midiToFreq(harpMap.find(e => e.hole === 4 && e.tech === 'draw')?.midi ?? 74), t, 0.7, 0.1);
+});
+function gritCurve(B) {
+  const k = Math.round(B * 10); if (!k) return null; if (gritCache[k]) return gritCache[k];
+  const n = 1024, c = new Float32Array(n), drive = 1 + k * 0.6;
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(drive * x) / Math.tanh(drive); }
+  return (gritCache[k] = c);
 }
 function harpVoice(ac, freq, at, len, vol = 0.12) {
   reedSetup(ac);
   const end = at + len, nodes = [];
   // reed oscillator with a tiny pitch scoop at the start (players "lean into" notes) and delayed vibrato
   const o = ac.createOscillator(); o.setPeriodicWave(reedWave.w);
-  o.frequency.setValueAtTime(freq * 0.985, at); o.frequency.exponentialRampToValueAtTime(freq, at + 0.07);
+  const scoop = len > 0.25 ? 0.972 : 0.99;                  // longer notes "lean in" from about half a semitone flat
+  o.frequency.setValueAtTime(freq * scoop, at); o.frequency.exponentialRampToValueAtTime(freq, at + (len > 0.25 ? 0.12 : 0.05));
   const lfo = ac.createOscillator(), lfoG = ac.createGain();
-  lfo.frequency.value = 5.2 + Math.random() * 0.6;
-  lfoG.gain.setValueAtTime(0, at); lfoG.gain.setValueAtTime(0, at + Math.min(0.35, len * 0.5));
-  lfoG.gain.linearRampToValueAtTime(freq * 0.006, at + Math.min(0.8, len));
+  lfo.frequency.value = 4.3 + Math.random() * 0.6;          // the recording's vibrato is about 4.5 per second
+  lfoG.gain.setValueAtTime(0, at); lfoG.gain.setValueAtTime(0, at + Math.min(0.3, len * 0.5));
+  lfoG.gain.linearRampToValueAtTime(freq * 0.011, at + Math.min(0.9, len));   // about ±20 cents
   lfo.connect(lfoG).connect(o.frequency);
   // mouth/hand resonances
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(5200, freq * 6); lp.Q.value = 0.7;
-  const f1 = ac.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 1100; f1.Q.value = 1.4; f1.gain.value = 7;
-  const f2 = ac.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 2600; f2.Q.value = 2; f2.gain.value = 5;
-  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = Math.max(120, freq * 0.6);
+  const B = harpBright / 100;                              // 0 = soft and round, 1 = harsh, bluesy edge
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000 + 8000 * B; lp.Q.value = 0.5;
+  const f1 = ac.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 1500; f1.Q.value = 1.2; f1.gain.value = 4;   // cupped-hands resonance
+  const f2 = ac.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 3000; f2.Q.value = 1.2; f2.gain.value = Math.max(0, (B - 0.5) * 12);
+  const sh = ac.createWaveShaper(); sh.curve = gritCurve(Math.max(0, B - 0.5) * 2); sh.oversample = '2x';   // reed buzz, only on the harsh side
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = Math.max(100, freq * 0.5);
   // amplitude: soft breath attack, slight swell, release like air stopping; tremolo rides with the vibrato
   const g = ac.createGain(), A = Math.min(0.07, len * 0.3), R = Math.min(0.09, len * 0.3);
   g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol * 0.8, at + A);
@@ -1894,13 +2019,13 @@ function harpVoice(ac, freq, at, len, vol = 0.12) {
   const trem = ac.createGain(); trem.gain.value = 1;
   const tG = ac.createGain(); tG.gain.setValueAtTime(0, at); tG.gain.linearRampToValueAtTime(0.12, at + Math.min(0.8, len));
   lfo.connect(tG).connect(trem.gain);
-  o.connect(hp).connect(lp).connect(f1).connect(f2).connect(g).connect(trem).connect(ac.destination);
+  o.connect(sh).connect(hp).connect(lp).connect(f1).connect(f2).connect(g).connect(trem).connect(ac.destination);
   // breath noise: strongest at the start, a faint hiss under the note
   const n = ac.createBufferSource(); n.buffer = breathBuf; n.loop = true;
-  const nb = ac.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = Math.min(6000, freq * 3); nb.Q.value = 0.8;
-  const ng = ac.createGain();
-  ng.gain.setValueAtTime(0.0001, at); ng.gain.linearRampToValueAtTime(vol * 0.35, at + 0.03);
-  ng.gain.exponentialRampToValueAtTime(vol * 0.06, at + 0.15); ng.gain.setValueAtTime(vol * 0.06, Math.max(at + 0.15, end - R));
+  const nb = ac.createBiquadFilter(); nb.type = 'highpass'; nb.frequency.value = 2500; nb.Q.value = 0.5;   // airy reed hiss, like the recording's 4-8 kHz
+  const ng = ac.createGain(), hiss = vol * (0.03 + 0.1 * B);
+  ng.gain.setValueAtTime(0.0001, at); ng.gain.linearRampToValueAtTime(vol * 0.3, at + 0.025);
+  ng.gain.exponentialRampToValueAtTime(hiss, at + 0.15); ng.gain.setValueAtTime(hiss, Math.max(at + 0.15, end - R));
   ng.gain.linearRampToValueAtTime(0.0001, end);
   n.connect(nb).connect(ng).connect(ac.destination);
   n.start(at, Math.random() * 0.5); n.stop(end + 0.05);
@@ -2099,6 +2224,204 @@ $('accBtn').addEventListener('click', async () => {
     latencyMs = v; $('lat').value = v; $('latVal').textContent = v; localStorage.setItem('hl.lat', v);
     $('accUse').textContent = 'Saved ✓';
   });
+});
+
+/* ---------------------------------------------------------
+   3u. Per-note stats, heatmap, weak spots, daily streak
+   --------------------------------------------------------- */
+let stats = {}; try { stats = JSON.parse(localStorage.getItem('hl.stats') || '{}'); } catch { stats = {}; }
+function statKey(label) { return `${label}|${harp.key}|${harp.tuning}`; }
+function recordStats(L) {
+  if (L.mode === 'demo') return;
+  const key = statKey(L.label), st = stats[key] ??= { n: 0, h: [], t: [] };
+  const off = L.offset || 0;
+  L.items.forEach((it, i) => { const j = i + off; st.t[j] = (st.t[j] || 0) + 1; if (it.state === 1 && !it.extra) st.h[j] = (st.h[j] || 0) + 1; });
+  st.n++;
+  try { localStorage.setItem('hl.stats', JSON.stringify(stats)); } catch {}
+  showHeat();
+}
+/** One small square per note: green = you usually get it, red = you usually miss it. */
+function showHeat() {
+  const { ids, label } = practiceItems(), st = stats[statKey(label)];
+  const box = $('heat'); box.innerHTML = '';
+  if (!st || !ids.length) { $('weakBtn').style.display = 'none'; return; }
+  ids.forEach((id, i) => {
+    const t = st.t[i] || 0, r = t ? (st.h[i] || 0) / t : null;
+    const d = document.createElement('span');
+    d.title = `${i + 1}: ${itemParts(id).map(tabLabel).join('/')}${t ? ` · ${Math.round(r * 100)}% of ${t}` : ' · not played yet'}`;
+    d.style.cssText = `width:9px;height:14px;border-radius:2px;background:${r == null ? '#2a313b' : `hsl(${Math.round(r * 120)},70%,45%)`}`;
+    box.appendChild(d);
+  });
+  const w = weakSpot(); $('weakBtn').style.display = w ? '' : 'none';
+  if (w) $('weakBtn').textContent = `🎯 Practice my weak spot: notes ${w.a}–${w.b} (${Math.round(w.r * 100)}% hit)`;
+}
+/** The 8-note window you hit least often. */
+function weakSpot() {
+  const { ids, label } = practiceItems(), st = stats[statKey(label)];
+  if (!st || ids.length < 4) return null;
+  const W = Math.min(8, ids.length); let best = null;
+  for (let a = 0; a + W <= ids.length; a++) {
+    let h = 0, t = 0; for (let i = a; i < a + W; i++) { h += st.h[i] || 0; t += st.t[i] || 0; }
+    if (t < W) continue;
+    const r = h / t; if (!best || r < best.r) best = { a: a + 1, b: a + W, r };
+  }
+  return best && best.r < 0.9 ? best : null;
+}
+$('weakBtn').addEventListener('click', () => {
+  const w = weakSpot(); if (!w) return;
+  $('loopOn').checked = true; $('loopBox').open = true; updateLoopRange();
+  $('loopFrom').value = w.a; $('loopTo').value = w.b; $('loopTo').dataset.auto = '0';
+  trainer.speed = +$('loopStart').value; trainer.fails = 0; showLoopLabels(); updateLoopStatus();
+  if ($('laneMode').value === 'ear') $('laneMode').value = 'arcade';
+  startLane();
+});
+$('guideSet').addEventListener('change', showHeat);
+// daily streak
+let days = {}; try { days = JSON.parse(localStorage.getItem('hl.days') || '{}'); } catch { days = {}; }
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function recordPractice(secs) {
+  const k = dayKey(new Date()); days[k] = (days[k] || 0) + Math.max(0, secs);
+  try { localStorage.setItem('hl.days', JSON.stringify(days)); } catch {}
+  showStreak();
+}
+function showStreak() {
+  let n = 0; const d = new Date();
+  if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);           // today not done yet: streak still counts until midnight
+  while (days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  const today = Math.round((days[dayKey(new Date())] || 0) / 60);
+  $('streakLine').textContent = n ? `🔥 ${n}-day practice streak · ${today} min today` : 'Practice today to start a streak 🔥';
+}
+showStreak(); setTimeout(showHeat, 0);
+
+/* ---------------------------------------------------------
+   3v. Play by ear: the app plays a short phrase with the tiles hidden,
+   you play it back, then it shows the answer. Phrases grow as you improve.
+   --------------------------------------------------------- */
+let ear = null;
+const EAR_LENS = [2, 3, 4, 6, 8, 12];
+function startEar() {
+  if (!ctx) { $('cand').textContent = 'Tap Start listening first.'; return; }
+  if (guide) stopGuide();
+  const { ids, beats, label, times } = practiceItems();
+  const items = ids.map((id, i) => ({ id, beats: beats[i], t: times ? times[i].t : null, len: times ? times[i].len : null })).filter(it => itemParts(it.id).length);
+  if (items.length < 2) { $('cand').textContent = 'Pick something with at least 2 notes.'; return; }
+  const saved = JSON.parse(localStorage.getItem('hl.ear') || '{}')[label] || {};
+  ear = { items, label, pos: Math.min(saved.pos || 0, items.length - 2), lvl: saved.lvl || 0, wins: 0, phase: 'idle', got: [], revealed: new Set() };
+  $('earBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop play by ear';
+  earPhrase();
+}
+function stopEar(msg) {
+  if (!ear) return;
+  stopDemoVoices(); ear = null;
+  $('earBox').style.display = msg ? 'block' : 'none'; if (msg) $('earMsg').innerHTML = msg;
+  $('laneBtn').textContent = '🎮 Falling notes';
+}
+function earSave() {
+  const all = JSON.parse(localStorage.getItem('hl.ear') || '{}'); all[ear.label] = { pos: ear.pos, lvl: ear.lvl };
+  try { localStorage.setItem('hl.ear', JSON.stringify(all)); } catch {}
+}
+const earLen = () => Math.min(EAR_LENS[ear.lvl], ear.items.length);
+function earSlice() { const n = earLen(), a = Math.min(ear.pos, ear.items.length - n); return ear.items.slice(a, a + n); }
+function earTiles(showAnswer) {
+  const ph = earSlice(), box = $('earTiles'); box.innerHTML = '';
+  ph.forEach((it, i) => {
+    const want = itemParts(it.id), got = ear.got[i];
+    const ok = got != null && want.some(e => e.midi === got);
+    const show = showAnswer || ear.revealed.has(i) || (i === 0 && ear.lvl < 2);   // first note as a hint at the easy levels
+    const d = document.createElement('span');
+    d.style.cssText = `padding:6px 8px;border-radius:8px;font-weight:700;min-width:34px;text-align:center;color:#fff;background:${
+      got == null ? (show ? TILE_COL[want[0].tech] : '#2a313b') : ok ? '#22b45a' : '#ef5b5b'}`;
+    d.textContent = show || got != null ? want.map(tabLabel).join('/') : '?';
+    if (got != null && !ok) d.title = `you played ${midiToName(got)}`;
+    box.appendChild(d);
+  });
+}
+/** Play the phrase (slower at first), then listen. */
+function earPhrase() {
+  ear.got = []; ear.revealed = new Set(); ear.phase = 'playing';
+  const ph = earSlice(), n = ph.length, slow = [0.7, 0.75, 0.8, 0.9, 1, 1][ear.lvl];
+  $('earHead').textContent = `👂 Level ${ear.lvl + 1}: ${n} notes (from note ${Math.min(ear.pos, ear.items.length - n) + 1} of ${ear.items.length})`;
+  $('earMsg').textContent = '🔊 Listen…'; earTiles(false);
+  synthCtx ??= new AudioContext({ latencyHint: 'interactive' }); synthCtx.resume();
+  const spb = 60 / Math.max(50, bpm) / slow, t0 = synthCtx.currentTime + 0.2, base = ph[0].t;
+  let t = 0, end = 0;
+  for (const it of ph) {
+    const st = base != null ? (it.t - base) / slow : t, len = it.len != null ? it.len / slow : it.beats * spb * 0.9;
+    for (const e of itemParts(it.id)) demoVoices.push({ end: t0 + st + len, nodes: harpVoice(synthCtx, midiToFreq(e.midi), t0 + st, Math.max(0.12, len), 0.1) });
+    if (base == null) t += it.beats * spb;
+    end = Math.max(end, st + len);
+  }
+  clearTimeout(ear.timer);
+  ear.timer = setTimeout(() => { if (!ear) return; ear.phase = 'answer'; ear.lastAt = performance.now(); ear.lastAttack = Math.max(onsetAt, noteChangeAt);
+    $('earMsg').textContent = '🎤 Your turn: play it back.'; }, (0.2 + end) * 1000 + 150);
+}
+function stopDemoVoices() { for (const v of demoVoices) for (const o of v.nodes) { try { o.stop(); } catch {} } demoVoices = []; }
+/** Called every animation frame: collect the notes you play back. */
+function earTick(now) {
+  if (!ear || ear.phase !== 'answer') return;
+  const attack = Math.max(onsetAt, noteChangeAt);
+  if (currentMidi != null && attack > ear.lastAttack && now - attack > 70) {
+    ear.lastAttack = attack; ear.got.push(currentMidi); ear.lastAt = now; earTiles(false);
+  }
+  const n = earSlice().length;
+  if (ear.got.length >= n || (ear.got.length && now - ear.lastAt > 3000) || (!ear.got.length && now - ear.lastAt > 8000)) earCheck();
+}
+function earCheck() {
+  ear.phase = 'done';
+  const ph = earSlice(), right = ph.filter((it, i) => ear.got[i] != null && itemParts(it.id).some(e => e.midi === ear.got[i])).length;
+  earTiles(true);
+  recordPractice(Math.round(ph.length * 1.5));
+  if (right === ph.length) {
+    ear.wins++;
+    let note = '✅ Perfect!';
+    ear.pos += ph.length;
+    if (ear.pos >= ear.items.length) { ear.pos = 0; note += ' You reached the end of the song, starting over.'; }
+    if (ear.wins >= 2 && ear.lvl < EAR_LENS.length - 1) { ear.lvl++; ear.wins = 0; note += ` Level up: phrases of ${EAR_LENS[ear.lvl]} notes.`; }
+    $('earMsg').textContent = note + ' Next phrase…';
+    earSave(); ear.timer = setTimeout(() => ear && earPhrase(), 2200);
+  } else {
+    ear.wins = 0;
+    $('earMsg').innerHTML = `${right}/${ph.length} right. Red = what you played was different. Tap <b>Replay</b> to hear it again.`;
+  }
+}
+$('earReplay').addEventListener('click', () => { if (ear) { clearTimeout(ear.timer); earPhrase(); } });
+$('earHint').addEventListener('click', () => {
+  if (!ear) return;
+  const ph = earSlice(), i = ph.findIndex((_, k) => !ear.revealed.has(k) && ear.got[k] == null);
+  if (i < 0) return;
+  ear.revealed.add(i); earTiles(false);
+  setTimeout(() => { if (ear) { ear.revealed.delete(i); earTiles(ear.phase === 'done'); } }, 1500);
+});
+$('earSkip').addEventListener('click', () => { if (!ear) return; clearTimeout(ear.timer); ear.pos += earSlice().length; if (ear.pos >= ear.items.length) ear.pos = 0; earSave(); earPhrase(); });
+$('earStop').addEventListener('click', () => stopEar());
+(function earLoop(now) { requestAnimationFrame(earLoop); earTick(now); })(performance.now());
+
+/* ---------------------------------------------------------
+   3w. Tap-along delay test: 8 clicks, you play a short note on each.
+   The average lateness of what the app hears becomes the delay setting.
+   --------------------------------------------------------- */
+$('tapCal').addEventListener('click', () => {
+  if (!ctx) { $('tapOut').textContent = 'Tap Start listening first.'; return; }
+  const N = 8, gap = 0.75, t0 = ctx.currentTime + 1.0, wall0 = performance.now() + 1000;
+  for (let k = 0; k < N; k++) click(t0 + k * gap, k === 0);
+  const clicksAt = [...Array(N)].map((_, k) => wall0 + k * gap * 1000 + (ctx.outputLatency || 0) * 1000);
+  const heard = []; let last = Math.max(onsetAt, noteChangeAt);
+  $('tapOut').textContent = '🥁 Play a short note exactly on each click…';
+  const t = setInterval(() => {
+    const a = Math.max(onsetAt, noteChangeAt);
+    if (a > last && currentMidi != null) { heard.push(a); last = a; }
+  }, 10);
+  setTimeout(() => {
+    clearInterval(t);
+    // match each click with the first note heard within −150…+400 ms of it
+    const lag = [];
+    for (const c of clicksAt) { const h = heard.find(x => x > c - 150 && x < c + 400); if (h != null) lag.push(h - c); }
+    if (lag.length < 4) { $('tapOut').textContent = `Only heard ${lag.length} of ${N} notes. Play a bit louder, right on the click, and try again.`; return; }
+    lag.sort((a, b) => a - b);
+    const med = lag[lag.length >> 1], v = Math.max(0, Math.min(300, Math.round(med / 10) * 10));
+    latencyMs = v; $('lat').value = v; $('latVal').textContent = v; localStorage.setItem('hl.lat', v);
+    $('tapOut').innerHTML = `Heard ${lag.length}/${N}. You + phone are about <b>${Math.round(med)} ms</b> behind the click, so the delay is now set to <b>${v} ms</b>.`;
+  }, (1.0 + N * gap + 0.6) * 1000);
 });
 
 /* ---------------------------------------------------------
