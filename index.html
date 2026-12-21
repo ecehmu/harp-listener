@@ -80,6 +80,8 @@ input[type=range] { width: 100%; }
 #harp .draw { background: #178a44; color: #eafff1; }
 #harp .bbend { background: #13808e; color: #e6fbff; }
 #harp .dbend { background: #b8357a; color: #fff0f7; }
+#harp .sblow { background: #2a4f86; color: #dfeaff; }
+#harp .sdraw { background: #1f6a43; color: #dfffee; }
 #harp .ob { background: transparent; color: #c9b6f2; border: 1.5px dashed #7d62c4; }
 #harp .hole { background: #c9d1db; color: #111418; font-weight: 800; min-height: 26px; border-radius: 4px; }
 #harp .cell.hit { background: var(--good) !important; color: #06210f !important; transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 14px var(--good); z-index: 2; }
@@ -88,6 +90,14 @@ input[type=range] { width: 100%; }
 #harp .cell.target { outline: 3px solid #ffd54a; outline-offset: 1px; animation: pulse 1s ease-in-out infinite; z-index: 1; }
 #harp .cell.target.hit { animation: none; background: #ffd54a !important; color: #1d1600 !important; }
 @keyframes pulse { 50% { outline-color: transparent; } }
+#harp .cell.outS { opacity: var(--fade, .25); }
+#harp .cell.inS { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+#harp .cell.rootS { box-shadow: inset 0 0 0 3px #fff; }
+#harp .cell.tgtS::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ffd54a; }
+#cof text { font: 600 11px system-ui; fill: #e9eef4; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+#cof path { cursor: pointer; stroke: #0b0e12; stroke-width: 1.5; }
+.ivbtn { min-width: 38px; }
+.ivbtn.on { background: #ffd54a; color: #1d1600; }
 #guide { margin-top: 10px; padding: 10px; border-radius: 10px; background: #2a2510; display: none; }
 #guide.on { display: block; }
 #guide .big { font-size: 1.2rem; font-weight: 700; color: #ffd54a; }
@@ -110,7 +120,7 @@ input[type=range] { width: 100%; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v30 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v37 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -141,6 +151,63 @@ input[type=range] { width: 100%; }
   <p id="tuneNote" class="muted" style="margin:0 0 8px;font-size:.78rem"></p>
   <div id="harp" aria-label="Harmonica note chart"></div>
   <div id="cand" class="muted">Play a note to light up its hole.</div>
+  <div id="bendMeter" style="display:none;margin:6px 0 2px">
+    <div id="bmLabel" class="muted" style="font-size:.8rem;margin-bottom:3px"></div>
+    <div id="bmBar" style="position:relative;height:22px;border-radius:8px;background:linear-gradient(90deg,#5b2a4a,#24303d);overflow:hidden"></div>
+  </div>
+  <details id="tuneBox" style="margin-top:10px">
+    <summary>🛠 Tuning editor (make your own tuning)</summary>
+    <p class="muted" style="font-size:.8rem;margin:6px 0">Every reed as semitones above the harp's key note (0 = hole 1 blow on a standard harp). The chart, note detection, scales and practice all use whatever you save.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <select id="teFrom" class="chip" style="flex:1;min-width:150px" aria-label="Start from"></select>
+      <button id="teLoad" type="button" class="chip">Start from this</button>
+    </div>
+    <div id="teGrid" style="display:grid;grid-template-columns:34px 1fr 1fr;gap:3px;margin-top:6px;font-size:.8rem"></div>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <button id="teAdd" type="button" class="chip">＋ hole</button><button id="teRem" type="button" class="chip">－ hole</button>
+      <label class="muted" style="font-size:.8rem"><input id="teSlide" type="checkbox"> has a slide (chromatic)</label>
+    </div>
+    <label class="muted" style="font-size:.8rem;display:block;margin-top:4px"><input id="teAuto" type="checkbox" checked> work out bends and overblows from the reed gaps (uncheck to keep the preset's)</label>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <input id="teName" class="chip" style="flex:1;min-width:120px;text-align:left" placeholder="Tuning name">
+      <button id="teSave" type="button" class="chip">💾 Save &amp; use</button><button id="teDel" type="button" class="chip">🗑️</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px">
+      <button id="teExp" type="button" class="chip" style="flex:1">⬇️ Export JSON</button><button id="teImp" type="button" class="chip" style="flex:1">⬆️ Import JSON</button>
+    </div>
+    <input id="teFile" type="file" style="display:none">
+    <p id="teMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+  </details>
+  <details id="scaleBox" style="margin-top:10px">
+    <summary>🎼 Scales, chords &amp; circle of fifths</summary>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <select id="hiMode" class="chip" aria-label="Highlight"><option value="off">No highlight</option><option value="scale">Highlight a scale</option><option value="chord">Highlight a chord</option></select>
+      <select id="hiScale" class="chip" style="flex:1;min-width:150px" aria-label="Scale"></select>
+      <select id="hiChord" class="chip" aria-label="Chord"></select>
+      <select id="hiRoot" class="chip" aria-label="Root"></select>
+    </div>
+    <div class="row" style="gap:10px;margin-top:6px;flex-wrap:wrap;align-items:center">
+      <label class="muted"><input type="radio" name="hiLab" value="notes" checked> note names</label>
+      <label class="muted"><input type="radio" name="hiLab" value="iv"> intervals</label>
+      <label class="muted" style="flex:1;min-width:150px">Fade other notes <input id="hiFade" type="range" min="0" max="100" value="25" style="width:55%;vertical-align:middle"></label>
+    </div>
+    <div class="muted" style="font-size:.8rem;margin-top:6px">Target notes (yellow dot):</div>
+    <div id="tgtRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px"></div>
+    <p id="hiInfo" class="muted" style="font-size:.8rem;margin:6px 0"></p>
+    <svg id="cof" viewBox="-160 -160 320 320" style="width:100%;max-width:340px;display:block;margin:6px auto"></svg>
+    <div class="muted" style="font-size:.8rem;text-align:center">Outer: keys · middle: minor chords · inner: positions on your harp. Tap to choose.</div>
+    <div id="chordBtns" class="row" style="gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px"></div>
+    <details style="margin-top:8px">
+      <summary>➕ Build your own scale</summary>
+      <div id="csRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px"></div>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <input id="csName" class="chip" style="flex:1;text-align:left" placeholder="Scale name">
+        <button id="csSave" type="button" class="chip">💾 Save</button>
+        <button id="csDel" type="button" class="chip">🗑️</button>
+      </div>
+      <p id="csMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+    </details>
+  </details>
   <h3 style="margin:14px 0 6px;font-size:1rem">Practice</h3>
   <select id="guideSet" class="chip" style="width:100%" aria-label="What to practice"></select>
   <div id="genRow" class="row" style="margin-top:6px;gap:6px">
@@ -163,7 +230,16 @@ input[type=range] { width: 100%; }
   <div id="heat" style="display:flex;flex-wrap:wrap;gap:2px;margin:4px 0"></div>
   <button id="weakBtn" type="button" class="chip" style="width:100%;margin-top:4px;display:none">🎯 Practice my weak spot</button>
   <button id="hearBtn" type="button" class="chip" style="width:100%;margin-top:6px">▶ Hear it first (the app plays it with the tiles)</button>
-  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0">Harp sound (middle = like a real recording): soft <input id="bright" type="range" min="0" max="100" step="10" style="width:45%;vertical-align:middle"> harsh/bluesy</label>
+  <div class="row" style="gap:6px;margin-top:4px;align-items:center">
+    <label class="muted" style="font-size:.8rem"><input id="useMine" type="checkbox"> Use <b>my harp's real sound</b></label>
+    <button id="recMine" type="button" class="chip" style="flex:1">🎙 Record my harp</button>
+  </div>
+  <div id="recBox" style="display:none;margin:6px 0;border:1px solid var(--line);border-radius:12px;padding:10px">
+    <div id="recMsg" style="font-weight:700"></div>
+    <div id="recSub" class="muted" style="font-size:.8rem;margin-top:4px"></div>
+    <div class="row" style="gap:6px;margin-top:8px"><button id="recSkip" type="button" class="chip">⏭ Skip this hole</button><button id="recStop" type="button" class="chip">⏹ Done</button></div>
+  </div>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0">Synth sound (middle = like a real recording): soft <input id="bright" type="range" min="0" max="100" step="10" style="width:45%;vertical-align:middle"> harsh/bluesy</label>
   <details id="loopBox" style="margin-top:8px">
     <summary>🔁 Loop &amp; speed trainer</summary>
     <label class="muted" style="display:block;margin:6px 0"><input id="loopOn" type="checkbox"> Loop a section and speed up after each clean run (Arcade)</label>
@@ -198,6 +274,50 @@ input[type=range] { width: 100%; }
     <button id="tapCal" type="button" class="chip" style="width:100%;margin-top:6px">🥁 Tap-along delay test (play a short note on each click)</button>
     <p id="tapOut" class="muted" style="font-size:.8rem;margin:4px 0 0"></p>
   </details>
+  <details id="bandBox" style="margin-top:10px">
+    <summary>🥁 Backing band (drums, bass, chords)</summary>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <select id="bandStyle" class="chip" style="flex:1;min-width:150px" aria-label="Style"></select>
+      <select id="bandGroove" class="chip" aria-label="Groove"><option value="shuffle">Shuffle</option><option value="straight">Straight</option><option value="slow">Slow blues (12/8)</option></select>
+      <select id="bandPos" class="chip" aria-label="Position / key"></select>
+    </div>
+    <label class="muted" style="display:block;margin-top:6px;font-size:.8rem">Chords (Roman numerals or names, one per bar, e.g. <b>I IV I I IV IV I I V IV I V</b> or <b>Am Dm Am E7</b>):</label>
+    <input id="bandProg" class="chip" style="width:100%;text-align:left">
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
+      <label class="muted" style="flex:1;min-width:140px">Tempo <b id="bandBpmVal">90</b> <input id="bandBpm" type="range" min="50" max="200" step="2" value="90"></label>
+      <label class="muted" style="flex:1;min-width:140px">Swing <b id="bandSwingVal">60</b>% <input id="bandSwing" type="range" min="0" max="100" step="5" value="60"></label>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <label class="muted" style="flex:1;min-width:90px">🥁 <input id="volDrums" type="range" min="0" max="100" value="70"></label>
+      <label class="muted" style="flex:1;min-width:90px">🎸 bass <input id="volBass" type="range" min="0" max="100" value="70"></label>
+      <label class="muted" style="flex:1;min-width:90px">🎹 chords <input id="volChords" type="range" min="0" max="100" value="50"></label>
+    </div>
+    <label class="muted" style="display:block;font-size:.85rem;margin:4px 0"><input id="bandTones" type="checkbox" checked> Light up the current chord's tones on the harp (chord-tone mode)</label>
+    <button id="bandPlay" type="button" class="chip" style="width:100%">▶ Play backing</button>
+    <div id="bandNow" class="muted" style="margin-top:6px;font-size:.9rem"></div>
+    <p class="muted" style="font-size:.75rem;margin:4px 0 0">🎧 Use headphones: if the phone's speaker plays the band, the mic hears it too and the note detection gets confused. The app pauses note detection would be safer but you'd lose feedback, so headphones are the better fix.</p>
+  </details>
+  <details id="recsBox" style="margin-top:10px">
+    <summary>📼 Recordings, 30 s loop &amp; history</summary>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="loop30" type="button" class="chip" style="flex:1">⏪ Play my last 30 s</button>
+      <button id="loop30Save" type="button" class="chip" style="flex:1">💾 Keep last 30 s</button>
+    </div>
+    <button id="recBtn" type="button" class="chip" style="width:100%;margin-top:6px">⏺ Record (no time limit)</button>
+    <div id="recInfo" class="muted" style="font-size:.8rem;margin-top:4px"></div>
+    <div id="recList" style="margin-top:6px"></div>
+    <h4 style="margin:12px 0 4px;font-size:.95rem">📈 Practice history</h4>
+    <canvas id="histChart" style="width:100%;height:150px;display:block;background:#0b0e12;border-radius:10px"></canvas>
+    <div id="histInfo" class="muted" style="font-size:.8rem;margin-top:4px"></div>
+    <h4 style="margin:12px 0 4px;font-size:.95rem">💾 Backup</h4>
+    <label class="muted" style="font-size:.8rem"><input id="bkFull" type="checkbox"> include recordings and my harp's sound (bigger file)</label>
+    <div class="row" style="gap:6px;margin-top:6px">
+      <button id="bkSave" type="button" class="chip" style="flex:1">⬇️ Save backup file</button>
+      <button id="bkLoad" type="button" class="chip" style="flex:1">⬆️ Restore from file</button>
+    </div>
+    <input id="bkFile" type="file" style="display:none">
+    <p id="bkMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+  </details>
   <details id="songBox" style="margin-top:10px">
     <summary>✏️ My songs (type your own tab)</summary>
     <p class="muted" style="margin:6px 0">One note per word. <b>4</b> or <b>↑4</b> = blow, <b>-4</b> or <b>↓4</b> = draw, add <b>'</b> per half-step bend (<b>-3'</b>, <b>-3''</b>), <b>o</b> = overblow/overdraw (<b>6o</b>). New lines and <b>|</b> are ignored. <b>4/3</b> = chord, a dot after a note holds it 1 beat longer (<b>-4..</b>), <b>#</b> starts a comment.</p>
@@ -212,6 +332,8 @@ input[type=range] { width: 100%; }
       <button id="songImport" type="button" class="chip" style="flex:1">📂 Import tab (.txt)</button>
       <button id="midiImport" type="button" class="chip" style="flex:1">🎹 Import MIDI (.mid)</button>
     </div>
+    <button id="mxlImport" type="button" class="chip" style="width:100%;margin-top:6px">🎼 Import MusicXML (.musicxml / .xml)</button>
+    <input id="mxlFile" type="file" style="display:none">
     <input id="songFile" type="file" accept=".txt,text/plain" style="display:none">
     <input id="midiFile" type="file" style="display:none">
     <div id="midiPanel" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px">
@@ -264,6 +386,32 @@ input[type=range] { width: 100%; }
     <span><i style="background:#13808e"></i>blow bend</span><span><i style="background:#b8357a"></i>draw bend</span>
     <span><i style="border:1.5px dashed #7d62c4"></i>overblow / overdraw</span>
   </div>
+</div>
+
+<div class="panel">
+  <details id="metalBox">
+    <summary><strong>🤘 Metal mode</strong> <span class="muted">(distortion, amp cabinet, delay, reverb)</span></summary>
+    <p class="muted" style="font-size:.8rem;margin:6px 0">Hear your harp through a metal rig. 🎧 <b>Wired headphones only</b>: phone speakers feed back into the mic, and Bluetooth adds a long delay. Web audio on Android lags about 50–150 ms, so you'll hear yourself a little late. A native app could do better later.</p>
+    <label class="muted" style="display:block"><input id="mtOn" type="checkbox"> Metal sound on (applies to monitoring, the 30 s loop and saved recordings)</label>
+    <label class="muted" style="display:block"><input id="mtMon" type="checkbox"> 🔊 Hear myself live (monitor)</label>
+    <label class="muted">Drive <input id="mtDrive" type="range" min="0" max="100" value="70"></label>
+    <label class="muted">Tone (dark ↔ bright) <input id="mtTone" type="range" min="0" max="100" value="45"></label>
+    <label class="muted">Noise gate <input id="mtGate" type="range" min="0" max="100" value="35"></label>
+    <label class="muted">Delay <input id="mtDelay" type="range" min="0" max="100" value="15"></label>
+    <label class="muted">Reverb <input id="mtVerb" type="range" min="0" max="100" value="25"></label>
+    <label class="muted">Volume <input id="mtVol" type="range" min="0" max="100" value="60"></label>
+    <details style="margin-top:8px">
+      <summary>💡 Tips for a metal harmonica sound</summary>
+      <ul class="theory" style="margin:6px 0;padding-left:18px">
+        <li>Use a bullet mic (such as a Shure 520DX) cupped in your hands, into a small tube amp or an overdrive/fuzz pedal with a noise gate.</li>
+        <li>Use tongue blocking, hard attacks and throat growl.</li>
+        <li>Play 2nd position for bluesy riffs, or 3rd/12th position for darker minor riffs.</li>
+        <li>Use a low-tuned or natural-minor harp, and a sturdy steel-reed model such as the Seydel Session Steel for high gain.</li>
+        <li>Don't force-modify the reeds. A tech can adjust reed gaps, but over-gapping kills reeds, and a worn or leaking harp should simply be replaced.</li>
+      </ul>
+      <p style="margin:6px 0"><b>create a "metal harmonica" project, coming soon</b></p>
+    </details>
+  </details>
 </div>
 
 <div class="panel">
@@ -321,6 +469,14 @@ input[type=range] { width: 100%; }
     <input id="clarity" type="range" min="0.70" max="0.99" step="0.01" value="0.90">
     <label class="muted">Smoothing (frames): <span id="smoothVal">3</span> (less = faster, more = steadier)</label>
     <input id="smooth" type="range" min="1" max="11" step="2" value="3">
+    <button id="toneBtn" type="button" class="chip" style="width:100%;margin-top:8px">🎓 Teach the app my tone (blow, draw, bends)</button>
+    <div id="toneBox" style="display:none;margin:6px 0;border:1px solid var(--line);border-radius:12px;padding:10px">
+      <div id="toneMsg" style="font-weight:700"></div>
+      <div id="toneSub" class="muted" style="font-size:.8rem;margin-top:4px"></div>
+      <div class="row" style="gap:6px;margin-top:8px"><button id="toneSkip" type="button" class="chip">⏭ Skip</button><button id="toneStop" type="button" class="chip">⏹ Done</button><button id="toneClear" type="button" class="chip">🗑 Forget</button></div>
+    </div>
+    <p id="toneInfo" class="muted" style="font-size:.8rem"></p>
+    <label class="muted"><input id="octGuard" type="checkbox" checked> Octave guard (fixes notes shown an octave too high/low)</label>
     <button id="accBtn" type="button" class="chip" style="width:100%;margin-top:8px">🧪 Pitch accuracy test (speaker → mic)</button>
     <div id="accOut" class="muted" style="font-size:.8rem;margin-top:6px"></div>
   </details>
@@ -340,7 +496,7 @@ input[type=range] { width: 100%; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v30";
+const APP_VER = "v37";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -433,6 +589,96 @@ function smoothFreq(f) {
 }
 
 /* ---------------------------------------------------------
+   3d2. Detection helpers
+   - Room noise floor: learned from frames that are not notes, so the
+     "silence" gate and onset detection adapt to quiet or noisy rooms.
+   - Octave guard: checks the spectrum for the classic pitch-detector
+     octave mistakes (locking onto the 2nd overtone, or half the pitch).
+   - Tone colour (no AI, plain signal maths): brightness (where the
+     overtones' weight sits), 2nd-vs-1st overtone, and breathiness
+     (air noise between overtones). Bends sound darker and airier than
+     straight notes, and blow and draw reeds differ a little per harp.
+     After "Teach the app my tone", these nudge which hole is shown.
+   --------------------------------------------------------- */
+let noiseFloor = 0.002;
+function noiseTrack(r) { noiseFloor += (r < noiseFloor ? 0.05 : 0.004) * (r - noiseFloor); }
+function gateRms() { return Math.min(0.02, Math.max(SILENCE_RMS, noiseFloor * 2.5)); }
+
+let fspec = null;
+function grabSpec() {
+  const n = analyser.frequencyBinCount;
+  if (!fspec || fspec.length !== n) fspec = new Float32Array(n);
+  analyser.getFloatFrequencyData(fspec);
+}
+/** Level in dB at a frequency (max of the 3 nearest bins). */
+function lvl(f) {
+  const hz = ctx.sampleRate / analyser.fftSize, b = Math.round(f / hz), n = fspec.length;
+  let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, fspec[k]); return m;
+}
+const onHarp = f => { const m = 69 + 12 * Math.log2(f / 440); return harpMap.some(e => Math.abs(e.midi - m) < 0.6); };
+function octaveGuard(f) {
+  const l1 = lvl(f);
+  // Shown an octave too high: the real note (f/2) and its 3rd overtone (1.5 f) are both clearly there.
+  if (f / 2 >= HARP_RANGE.minHz * 0.97 && lvl(f / 2) > l1 - 8 && lvl(1.5 * f) > l1 - 15 && onHarp(f / 2)) return f / 2;
+  // Shown an octave too low: almost nothing at f or 3f, but a strong peak at 2f.
+  const l2 = lvl(2 * f);
+  if (2 * f <= HARP_RANGE.maxHz * 1.03 && l1 < l2 - 20 && lvl(3 * f) < l2 - 20 && onHarp(2 * f)) return 2 * f;
+  return f;
+}
+
+let tone = null, toneOnset = -1;
+function toneFeat(f) {
+  const nyq = ctx.sampleRate / 2, A = [];
+  for (let k = 1; k <= 6 && k * f < nyq - 200; k++) A.push(Math.pow(10, lvl(k * f) / 20));
+  const sa = A.reduce((a, b) => a + b, 0) || 1e-9;
+  const bright = A.reduce((a, v, i) => a + (i + 1) * v, 0) / sa;
+  const h21 = lvl(2 * f) - lvl(f);
+  let hp = 0, np = 0;
+  for (let k = 1; k <= 4; k++) { hp += Math.pow(10, lvl(k * f) / 10); np += Math.pow(10, lvl((k + 0.5) * f) / 10); }
+  const hnr = 10 * Math.log10(hp / (np || 1e-12));
+  return [bright, h21, hnr];
+}
+function toneUpdate(f, now) {
+  const x = toneFeat(f);
+  if (!tone || toneOnset !== onsetAt) { tone = x; toneOnset = onsetAt; return; }
+  for (let i = 0; i < 3; i++) tone[i] += 0.3 * (x[i] - tone[i]);
+}
+let toneData = { blow: [], draw: [], bend: [] };
+try { toneData = { ...toneData, ...JSON.parse(localStorage.getItem('hl.tone') || '{}') }; } catch {}
+let toneModel = null;
+function toneFit() {
+  const FLOOR = [0.12, 2, 2.5];
+  toneModel = {};
+  for (const [c, rows] of Object.entries(toneData)) {
+    if (rows.length < 2) continue;
+    const mu = [0, 1, 2].map(i => rows.reduce((a, r) => a + r[i], 0) / rows.length);
+    const sd = [0, 1, 2].map(i => Math.max(FLOOR[i], Math.sqrt(rows.reduce((a, r) => a + (r[i] - mu[i]) ** 2, 0) / rows.length)));
+    toneModel[c] = { mu, sd };
+  }
+  if (Object.keys(toneModel).length < 2) toneModel = null;
+  const n = c => toneData[c].length;
+  $('toneInfo').textContent = toneModel
+    ? `Tone check is ON: learned ${n('blow')} blow, ${n('draw')} draw and ${n('bend')} bend notes. It nudges which hole is shown when the pitch alone can't tell (like 2 draw vs 3 blow, or a bend).`
+    : 'Tone check is off until you teach it (about 1 minute).';
+}
+const toneClass = tech => ({ blow: 'blow', slideblow: 'blow', draw: 'draw', slidedraw: 'draw', bend: 'bend', blowbend: 'bend' })[tech] || null;
+/** Probability of each tone class for the current sound (only classes the app has learned). */
+function tonePost() {
+  if (!toneModel || !tone || performance.now() - lastGood > 300) return null;
+  const ll = {};
+  for (const [c, { mu, sd }] of Object.entries(toneModel)) ll[c] = -0.5 * [0, 1, 2].reduce((a, i) => a + ((tone[i] - mu[i]) / sd[i]) ** 2, 0) - Math.log(sd[0] * sd[1] * sd[2]);
+  const mx = Math.max(...Object.values(ll)); let z = 0;
+  for (const c in ll) { ll[c] = Math.exp(ll[c] - mx); z += ll[c]; }
+  for (const c in ll) ll[c] /= z;
+  return ll;
+}
+function toneFactor(tech, post) {
+  const c = toneClass(tech);
+  if (!post || !c || post[c] == null) return 1;
+  return 0.4 + 1.8 * post[c];             // between 0.4 (sounds unlike it) and 2.2 (sounds just like it)
+}
+
+/* ---------------------------------------------------------
    3e. Audio engine
    --------------------------------------------------------- */
 let ctx, stream, source, analyser, buf, detector, rafId, wakeLock = null;
@@ -440,6 +686,7 @@ let lastGood = 0, peakHold = 0, clipUntil = 0;
 /* Note attacks ("onsets"): a jump in loudness (tongue/breath re-attack) or a change of note.
    Repeated notes like -2 -2 -2 only count when you actually play each one again. */
 let onsetAt = 0, noteChangeAt = 0;
+let glideOnset = -1, glideFirst = 0, bendHint = false;
 const rmsHist = [];
 
 /** (Re)size the analysis window for the current harp's lowest note. */
@@ -483,6 +730,7 @@ async function start() {
   $('startBtn').textContent = 'Stop listening';
   $('startBtn').classList.add('on');
   setStatus('Listening. Play a single note.');
+  capStart();                        // 30 s loop + recorder
   loop();
 }
 
@@ -491,6 +739,7 @@ function stop() {
   stream?.getTracks().forEach(t => t.stop());
   ctx?.close();
   ctx = null; analyser = null; buf = null; history.length = 0;
+  if (cap.sp) { cap.sp = null; cap.rec = null; $('recBtn').textContent = '⏺ Record (no time limit)'; }
   wakeLock?.release().catch(() => {}); wakeLock = null;
   $('startBtn').textContent = 'Start listening';
   $('startBtn').classList.remove('on');
@@ -514,20 +763,32 @@ function loop() {
   // --- pitch ---
   rmsHist.push(rms); if (rmsHist.length > 8) rmsHist.shift();      // ~130 ms of loudness history
   const recentMin = Math.min(...rmsHist.slice(0, -2));
-  if (rms > SILENCE_RMS * 2 && rms > 2.2 * recentMin && now - onsetAt > 90) onsetAt = now;
-  if (rms < SILENCE_RMS) return markStale(now);
-  const [freq, clarity] = detector ? detector.findPitch(buf, ctx.sampleRate) : fallbackMPM(buf, ctx.sampleRate);
+  const gate = gateRms();
+  if (rms > gate * 2 && rms > 2.2 * recentMin && now - onsetAt > 90) onsetAt = now;
+  if (rms < 1e-5) return markStale(now);
+  let [freq, clarity] = detector ? detector.findPitch(buf, ctx.sampleRate) : fallbackMPM(buf, ctx.sampleRate);
+  if (clarity < 0.5 || rms < gate) noiseTrack(rms);       // learn the room's background noise from non-notes
+  if (rms < gate) return markStale(now);
   const ok = clarity >= settings.minClarity && freq >= HARP_RANGE.minHz && freq <= HARP_RANGE.maxHz;
   if (!ok) return markStale(now, freq, clarity);
+  grabSpec();
+  if ($('octGuard').checked) freq = octaveGuard(freq);
+  toneUpdate(freq, now);
 
   lastGood = now;
   const f = smoothFreq(freq);
+  // glide tracking: remember the first pitch after each attack; a drop of 35+ cents within ~150 ms = bend
+  const fm = 69 + 12 * Math.log2(freq / 440);
+  if (glideOnset !== onsetAt) { glideOnset = onsetAt; glideFirst = fm; }
+  else if (now - onsetAt < 150) glideFirst = Math.max(glideFirst, fm);
+  bendHint = glideFirst - fm > 0.35 && now - onsetAt < 600;
   const a = analyzeFreq(f);
   if (calib) calib.push(a.cents);
   if (learning) (learning[a.midi] ??= []).push(a.cents);
   recent.push({ midi: a.midi, cents: a.cents, t: now });
   while (recent.length && now - recent[0].t > 1200) recent.shift();
   drawNote(a, f, clarity);
+  bendMeterUpdate();
 }
 
 function markStale(now, freq, clarity) {
@@ -580,6 +841,7 @@ function drawNote({ midi, name, cents: raw }, f, clarity) {
   needle.textContent = `${cents >= 0 ? '+' : ''}${cents.toFixed(0)}¢`;
   const abs = Math.abs(cents);
   needle.style.background = abs <= settings.tol ? 'var(--good)' : abs <= settings.tol + 15 ? 'var(--warn)' : 'var(--bad)';
+  if (midi === lastHarpMidi && toneModel && toneTop() !== lastToneTop) { prevHole = null; lastHarpMidi = null; }   // tone changed its mind: re-check the hole
   harpShow(midi);
   if (midi !== currentMidi) noteChangeAt = performance.now();
   currentMidi = midi;
@@ -829,6 +1091,14 @@ const TUNINGS = {
     holes: holesFrom([0,4,8,12,16,20,24,28,32,36], [3,7,11,15,19,23,27,31,35,39]) },
   diminished: { name: 'Diminished', sure: false, note: 'Blow = C dim7 (C Eb F# A), draw = the dim7 a whole step up. Symmetric layout; CHECK against your maker.',
     holes: holesFrom([0,3,6,9,12,15,18,21,24,27], [2,5,8,11,14,17,20,23,26,29]) },
+  solo: { name: 'Solo tuning (10-hole)', sure: false, note: 'Chromatic-style layout on a 10-hole diatonic: blow C E G C | C E G C | C E, draw D F A B | D F A B | D F. Several variants exist; CHECK yours.',
+    holes: holesFrom([0,4,7,12,12,16,19,24,24,28], [2,5,9,11,14,17,21,23,26,29]) },
+  chrom12: { name: 'Chromatic, 12 holes', sure: true, slide: true, note: 'Solo tuning, 3 octaves from middle C (for a C chromatic). Pressing the slide raises every reed a half step (shown as <4, <-4). Some makers start other keys in a different octave.',
+    holes: holesFrom([0,4,7,12,12,16,19,24,24,28,31,36], [2,5,9,11,14,17,21,23,26,29,33,35]),
+    drawBends: {}, blowBends: {}, overblows: [], overdraws: [] },
+  chrom16: { name: 'Chromatic, 16 holes (4 octaves)', sure: true, slide: true, base: -12, note: 'Like the 12-hole but starting one octave lower (C3 on a C chromatic). CHECK the lowest note on yours.',
+    holes: holesFrom([0,4,7,12,12,16,19,24,24,28,31,36,36,40,43,48], [2,5,9,11,14,17,21,23,26,29,33,35,38,41,45,47]),
+    drawBends: {}, blowBends: {}, overblows: [], overdraws: [] },
   spiral: { name: 'Spiral', sure: false, note: 'Thirds spiral up the harp (blow C E G B D F A C E G, draw D F A C E G B D F A). Several spiral variants exist; CHECK yours.',
     holes: holesFrom([0,4,7,11,14,17,21,24,28,31], [2,5,9,12,16,19,23,26,29,33]) },
 };
@@ -840,8 +1110,8 @@ const keyMidiFor = (key, octShift) => { const pc = KEYS.indexOf(key); return (pc
 const OCTAVES = { '0': 'Standard', '-1': 'Low (−1 octave)', '-2': 'Double low (−2)', '1': 'High (+1 octave)' };
 
 // How likely a player is to be using each technique (used to rank ambiguous notes).
-const TECH_WEIGHT = { blow: 1, draw: 1, bend: 0.55, blowbend: 0.5, overblow: 0.25, overdraw: 0.2 };
-const TECH_LABEL = { blow: 'blow', draw: 'draw', bend: 'draw bend', blowbend: 'blow bend', overblow: 'overblow', overdraw: 'overdraw' };
+const TECH_WEIGHT = { blow: 1, draw: 1, bend: 0.55, blowbend: 0.5, overblow: 0.25, overdraw: 0.2, slideblow: 0.9, slidedraw: 0.9 };
+const TECH_LABEL = { blow: 'blow', draw: 'draw', bend: 'draw bend', blowbend: 'blow bend', overblow: 'overblow', overdraw: 'overdraw', slideblow: 'blow + slide', slidedraw: 'draw + slide' };
 const BEND_LABEL = ['', '½', '1', '1½', '2'];   // bend depth in tones
 
 /**
@@ -855,7 +1125,7 @@ const BEND_LABEL = ['', '½', '1', '1½', '2'];   // bend depth in tones
 function buildMap(keyMidi, tuning) {
   const out = [];
   const add = (hole, tech, depth, semis, reed = 0) =>
-    out.push({ hole, tech, depth, reed, midi: keyMidi + semis, id: `${hole}-${tech}-${depth}` });
+    out.push({ hole, tech, depth, reed, midi: keyMidi + (tuning.base || 0) + semis, id: `${hole}-${tech}-${depth}` });
   tuning.holes.forEach((H, i) => {
     const h = i + 1;
     const blow = H.reeds.find(r => r.dir === 'blow'), draw = H.reeds.find(r => r.dir === 'draw');
@@ -874,6 +1144,7 @@ function buildMap(keyMidi, tuning) {
     const od = tuning.overdraws ? tuning.overdraws.includes(h) : gap < 0;
     if (ob) add(h, 'overblow', 0, draw.semis + 1);
     if (od) add(h, 'overdraw', 0, blow.semis + 1);
+    if (tuning.slide) { add(h, 'slideblow', 0, blow.semis + 1); add(h, 'slidedraw', 0, draw.semis + 1); }   // chromatic slide pressed
   });
   return out;
 }
@@ -886,10 +1157,13 @@ function buildMap(keyMidi, tuning) {
  * @returns candidates sorted by confidence (0..1), best first
  */
 function identify(midi, map, prevHole) {
+  const post = tonePost();
   const c = map.filter(e => e.midi === midi).map(e => {
     // Prior 1: technique likelihood. Prior 2: holes near the previous note.
     const prox = prevHole == null ? 1 : Math.exp(-Math.abs(e.hole - prevHole) / 2.5);
-    return { ...e, score: TECH_WEIGHT[e.tech] * (0.4 + 0.6 * prox) };
+    // Prior 3: glide. A note that started higher and slid down into this pitch was probably bent.
+    const glide = bendHint && (e.tech === 'bend' || e.tech === 'blowbend') ? 3 : 1;
+    return { ...e, score: TECH_WEIGHT[e.tech] * (0.4 + 0.6 * prox) * glide * toneFactor(e.tech, post) };
   });
   const total = c.reduce((a, e) => a + e.score, 0);
   c.forEach(e => e.conf = e.score / total);
@@ -897,12 +1171,18 @@ function identify(midi, map, prevHole) {
 }
 
 /* ---- Current harp (key + octave + tuning), saved in localStorage ---- */
+// saved custom tunings (from the tuning editor) are available from the start
+try { for (const [n, u] of Object.entries(JSON.parse(localStorage.getItem('hl.tunings') || '{}')))
+  TUNINGS['u:' + n] = { name: '★ ' + n, sure: true, slide: !!u.slide, base: u.base || 0, holes: holesFrom(u.blow, u.draw),
+    ...(u.slide || u.keep ? { drawBends: u.drawBends || {}, blowBends: u.blowBends || {}, overblows: u.overblows || [], overdraws: u.overdraws || [] } : {}) }; } catch {}
 const harp = {
   key: localStorage.getItem('hl.key') || 'C',
   oct: +(localStorage.getItem('hl.oct') || 0),
   tuning: TUNINGS[localStorage.getItem('hl.tuning')] ? localStorage.getItem('hl.tuning') : 'richter',
 };
 let harpMap = [];
+let lastBest = null, lastToneTop = null;
+function toneTop() { const p = tonePost(); return p ? Object.keys(p).reduce((a, b) => p[a] > p[b] ? a : b) : null; }
 let prevHole = null, lastHarpMidi = null, showOct = localStorage.getItem('hl.showOct') === '1';
 
 /** Rebuild the map, the pitch-detection range and the chart after any change. */
@@ -933,10 +1213,12 @@ function renderHarp() {
   const nm = m => showOct ? midiToName(m) : NOTE_NAMES[((m % 12) + 12) % 12];
   const rows = [];
   if (harpMap.some(e => e.tech === 'overblow')) rows.push(['OB', 'overblow', 0, 'ob']);
+  if (harpMap.some(e => e.tech === 'slideblow')) rows.push(['Blow + slide', 'slideblow', 0, 'sblow']);
   for (let d = maxDepth('blowbend'); d >= 1; d--) rows.push([`↑ bend ${BEND_LABEL[d]}`, 'blowbend', d, 'bbend']);
   rows.push(['Blow', 'blow', 0, 'blow'], ['', null, 0, 'hole'], ['Draw', 'draw', 0, 'draw']);
   for (let d = 1; d <= maxDepth('bend'); d++) rows.push([`↓ bend ${BEND_LABEL[d]}`, 'bend', d, 'dbend']);
   if (harpMap.some(e => e.tech === 'overdraw')) rows.push(['OD', 'overdraw', 0, 'ob']);
+  if (harpMap.some(e => e.tech === 'slidedraw')) rows.push(['Draw + slide', 'slidedraw', 0, 'sdraw']);
   $('harp').style.gridTemplateColumns = `34px repeat(${nHoles}, 1fr)`;
   let html = '';
   for (const [label, tech, depth, cls] of rows) {
@@ -948,6 +1230,7 @@ function renderHarp() {
     }
   }
   $('harp').innerHTML = html;
+  if (window.hiReady) applyHighlight();
 }
 
 /* ---- Harp pickers ---- */
@@ -976,13 +1259,16 @@ function harpShow(midi) {
   if (ti > 0) cands.unshift(...cands.splice(ti, 1));
   if (!cands.length) { $('cand').innerHTML = `${midiToName(midi)} isn't on this harp (${$('harpTitle').textContent}).`; return; }
   const [best, ...rest] = cands;
+  lastBest = best; lastToneTop = toneTop();
+  if (bendHint && (best.tech === 'bend' || best.tech === 'blowbend')) best.glide = true;
   document.querySelector(`#harp [data-id="${best.id}"]`)?.classList.add('hit');
   document.querySelector(`#harp [data-hole="${best.hole}"]`)?.classList.add('hit');
   for (const e of rest) document.querySelector(`#harp [data-id="${e.id}"]`)?.classList.add('alt');
   const say = e => `${e.hole} ${TECH_LABEL[e.tech]}${e.depth ? ' ' + BEND_LABEL[e.depth] : ''}`;
-  $('cand').innerHTML = `<b>${say(best)}</b>` +
+  $('cand').innerHTML = `<b>${say(best)}</b>${best.glide ? ' <span class="muted">(slid down into it)</span>' : ''}` +
     (rest.length ? ` <span class="muted">${Math.round(best.conf * 100)}% · or ${rest.map(e => `${say(e)} ${Math.round(e.conf * 100)}%`).join(', ')}</span>` : '');
   prevHole = best.hole;
+  if (window.hiReady) { const set = hiSet(); if (set && !set.has(((midi - hi.root) % 12 + 12) % 12)) $('cand').innerHTML += ` <span style="color:var(--warn)">· outside the ${hiName()}</span>`; }
   guideCheck(midi);
 }
 
@@ -1162,6 +1448,8 @@ const saveSongs = () => { try { localStorage.setItem('hl.songs', JSON.stringify(
 /** One note like "-4", "↓3'", "6o" -> chart id, or null. */
 function parseNote(t) {
   t = t.replace(/[’`´]/g, "'").replace(/^[↓v]/i, '-').replace(/^[↘]/, '-').replace(/^[↑+^]/, '');
+  const sl = t.match(/^<(-)?(\d{1,2})$/);                 // chromatic slide: <4 blow, <-4 draw
+  if (sl) { const id = `${+sl[2]}-${sl[1] ? 'slidedraw' : 'slideblow'}-0`; return entryById(id) ? id : null; }
   const m = t.match(/^(-)?(\d{1,2})('{0,3}|b{1,3})(o)?$/i);
   if (!m) return null;
   const draw = !!m[1], hole = +m[2], depth = m[3].length, ob = !!m[4];
@@ -1256,7 +1544,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -1313,8 +1601,8 @@ let currentMidi = null, currentPitch = null;
 let lane = null;   // { items:[{id, t, beats, state}], cur, songT, lastFrame, hits, misses, holdSince, mode, score, combo, ... }
 const LANE_H = 420, HARP_H = 64, LEAD = 2.5;   // px, px, seconds before first note
 // Distinct at a glance: blow = blue, draw = green, draw bend = pink, blow bend = cyan, over = purple.
-const TILE_COL = { blow: '#2f7df6', draw: '#22b45a', bend: '#ec4899', blowbend: '#22c3d6', overblow: '#9b6cf0', overdraw: '#9b6cf0' };
-const tabLabel = e => (e.tech === 'blow' || e.tech === 'blowbend' || e.tech === 'overblow' ? '' : '-') + e.hole +
+const TILE_COL = { blow: '#2f7df6', draw: '#22b45a', bend: '#ec4899', blowbend: '#22c3d6', overblow: '#9b6cf0', overdraw: '#9b6cf0', slideblow: '#7aa7ff', slidedraw: '#6fd39a' };
+const tabLabel = e => (e.tech.startsWith('slide') ? '<' : '') + (e.tech === 'blow' || e.tech === 'blowbend' || e.tech === 'overblow' || e.tech === 'slideblow' ? '' : '-') + e.hole +
   "'".repeat(e.tech === 'bend' || e.tech === 'blowbend' ? e.depth : 0) + (e.tech.startsWith('over') ? 'o' : '');
 let bpm = +(localStorage.getItem('hl.bpm') || 70);
 $('bpm').value = bpm; $('bpmVal').textContent = bpm;
@@ -1477,7 +1765,7 @@ function extraNote(parts) {
   const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; };
   const tgt = parts.map(e => midiToFreq(e.midi)), ref = Math.max(...tgt.map(level));
   if (ref < -75) return null;                                   // too quiet to judge
-  const holes = new Set(parts.map(e => e.hole)), blow = ['blow', 'blowbend', 'overblow'].includes(parts[0].tech);
+  const holes = new Set(parts.map(e => e.hole)), blow = ['blow', 'blowbend', 'overblow', 'slideblow'].includes(parts[0].tech);
   for (const e of harpMap) {
     if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
     const f = midiToFreq(e.midi);
@@ -1532,7 +1820,7 @@ function finishLane() {
   const mk = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (mk.length) msg += `<br>Missed most: ${mk.map(([k, c]) => `<b>${k}</b>×${c}`).join(', ')}.`;
   if (L.extras) msg += ` ${L.extras} note(s) had a neighbour hole leaking in.`;
-  recordStats(L); recordPractice(secs);
+  recordStats(L); recordPractice(secs); recordHistory(L, secs, pct);
   if (L.mode === 'arcade') {
     const key = `${L.label}|${harp.key}|${harp.tuning}`, prevBest = best[key] || 0;
     msg += `<br>Score <b>${L.score}</b> · max combo ${L.maxCombo} · ${L.perfect} perfect, ${L.great} great, ${L.good} good.`;
@@ -1750,7 +2038,7 @@ let midiDoc = null, midiName = '';
 
 /** Best hole for a MIDI note on the current harp: plain notes first, then bends, then overblows; near the last hole. */
 function bestEntry(midi, prevH) {
-  const rank = { blow: 0, draw: 0, bend: 1, blowbend: 1, overblow: 2, overdraw: 2 };
+  const rank = { blow: 0, draw: 0, bend: 1, blowbend: 1, overblow: 2, overdraw: 2, slideblow: 0.5, slidedraw: 0.5 };
   const c = harpMap.filter(e => e.midi === midi);
   if (!c.length) return null;
   return c.sort((a, b) => rank[a.tech] - rank[b.tech] || Math.abs(a.hole - (prevH ?? a.hole)) - Math.abs(b.hole - (prevH ?? b.hole)))[0];
@@ -1758,8 +2046,8 @@ function bestEntry(midi, prevH) {
 /** A chord must be blown OR drawn (not both) on neighbouring holes: pick the combination with
     one breath direction, the smallest hole span and the fewest bends. */
 function bestChord(midis, prevH) {
-  const rank = { blow: 0, draw: 0, bend: 1, blowbend: 1, overblow: 2, overdraw: 2 };
-  const dir = e => (['blow', 'blowbend', 'overblow'].includes(e.tech) ? 'B' : 'D');
+  const rank = { blow: 0, draw: 0, bend: 1, blowbend: 1, overblow: 2, overdraw: 2, slideblow: 0.5, slidedraw: 0.5 };
+  const dir = e => (['blow', 'blowbend', 'overblow', 'slideblow'].includes(e.tech) ? 'B' : 'D');
   const opts = midis.slice(0, 4).map(m => harpMap.filter(e => e.midi === m));
   if (opts.some(o => !o.length)) return null;
   let best = null, bestC = Infinity;
@@ -1993,6 +2281,10 @@ function gritCurve(B) {
   return (gritCache[k] = c);
 }
 function harpVoice(ac, freq, at, len, vol = 0.12) {
+  if ($('useMine').checked && Object.keys(mine).length) return sampleVoice(ac, freq, at, len, vol);
+  return synthVoice(ac, freq, at, len, vol);
+}
+function synthVoice(ac, freq, at, len, vol = 0.12) {
   reedSetup(ac);
   const end = at + len, nodes = [];
   // reed oscillator with a tiny pitch scoop at the start (players "lean into" notes) and delayed vibrato
@@ -2225,6 +2517,844 @@ $('accBtn').addEventListener('click', async () => {
     $('accUse').textContent = 'Saved ✓';
   });
 });
+
+/* ---------------------------------------------------------
+   3p2. MusicXML import (uncompressed .musicxml/.xml). Takes the first part's
+   melody (top note of chords), follows ties and the tempo marking.
+   --------------------------------------------------------- */
+function parseMusicXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('not valid XML');
+  if (/\.mxl$/i.test(text) || doc.documentElement.nodeName === 'container') throw new Error('compressed .mxl: export as uncompressed MusicXML');
+  const parts = [...doc.querySelectorAll('part')]; if (!parts.length) throw new Error('no parts found');
+  const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const out = parts.map(part => {
+    let div = 1, tempo = +(doc.querySelector('sound[tempo]')?.getAttribute('tempo') || 100), t = 0, lastStart = 0;
+    const notes = [], tied = {};
+    for (const m of part.querySelectorAll('measure')) {
+      for (const el of m.children) {
+        if (el.nodeName === 'attributes') { const d = el.querySelector('divisions'); if (d) div = +d.textContent || 1; }
+        if (el.nodeName === 'sound' && el.getAttribute('tempo')) tempo = +el.getAttribute('tempo');
+        if (el.nodeName === 'direction') { const sd = el.querySelector('sound[tempo]'); if (sd) tempo = +sd.getAttribute('tempo'); }
+        if (el.nodeName === 'backup') { t -= (+el.querySelector('duration')?.textContent || 0) / div * 60 / tempo; continue; }
+        if (el.nodeName === 'forward') { t += (+el.querySelector('duration')?.textContent || 0) / div * 60 / tempo; continue; }
+        if (el.nodeName !== 'note') continue;
+        if (el.querySelector('grace')) continue;
+        const dur = (+el.querySelector('duration')?.textContent || 0) / div * 60 / tempo, chord = !!el.querySelector('chord');
+        const start = chord ? lastStart : t;
+        if (!chord) { lastStart = t; t += dur; }
+        if (el.querySelector('rest')) continue;
+        const p = el.querySelector('pitch'); if (!p) continue;
+        const midi = 12 * (+p.querySelector('octave').textContent + 1) + STEP[p.querySelector('step').textContent] + Math.round(+p.querySelector('alter')?.textContent || 0);
+        const ties = [...el.querySelectorAll('tie')].map(x => x.getAttribute('type'));
+        if (ties.includes('stop') && tied[midi]) { tied[midi].len += dur; if (!ties.includes('start')) delete tied[midi]; continue; }
+        const n = { m: midi, t: start, len: dur };
+        if (chord) { const prev = notes[notes.length - 1]; if (prev && prev.t === start) { if (midi > prev.m) notes[notes.length - 1] = n; continue; } }
+        notes.push(n); if (ties.includes('start')) tied[midi] = n;
+      }
+    }
+    return { name: part.getAttribute('id'), notes };
+  }).filter(p => p.notes.length);
+  const names = Object.fromEntries([...doc.querySelectorAll('score-part')].map(sp => [sp.getAttribute('id'), sp.querySelector('part-name')?.textContent || sp.getAttribute('id')]));
+  out.forEach(p => p.name = names[p.name] || p.name);
+  return out;
+}
+$('mxlImport').addEventListener('click', () => $('mxlFile').click());
+$('mxlFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const parts = parseMusicXML(await f.text()); if (!parts.length) throw new Error('no notes found');
+    // pick the part with the most notes in the harp's range
+    const lo = Math.min(...harpMap.map(x => x.midi)), hi2 = Math.max(...harpMap.map(x => x.midi));
+    const best = parts.reduce((a, b) => b.notes.filter(n => n.m >= lo && n.m <= hi2).length > a.notes.filter(n => n.m >= lo && n.m <= hi2).length ? b : a);
+    const name = ($('songName').value.trim() && !mySongs[$('songName').value.trim()]) ? $('songName').value.trim() : f.name.replace(/\.[^.]+$/, '');
+    mySongs[name] = { kind: 'midi', src: `${f.name}, ${best.name}`, notes: best.notes.map(n => ({ m: n.m, t: +n.t.toFixed(3), len: +n.len.toFixed(3) })) };
+    saveSongs(); fillSongSelect('song:' + name);
+    $('songMsg').innerHTML = `🎼 Imported <b>${name}</b>: ${best.notes.length} notes from "${best.name}"${parts.length > 1 ? ` (${parts.length} parts in the file, took the best fit)` : ''}. Notes your harp can't play are skipped; try 🔑 in the MIDI panel or another key.`;
+  } catch (err) { $('songMsg').textContent = `Couldn't read ${f.name}: ${err.message}`; }
+});
+
+/* ---------------------------------------------------------
+   3t2. Tuning editor: edit every reed, save named tunings, JSON export/import.
+   Saved tunings join TUNINGS as "u:<name>" and work everywhere.
+   --------------------------------------------------------- */
+let userTunings = {}; try { userTunings = JSON.parse(localStorage.getItem('hl.tunings') || '{}'); } catch { userTunings = {}; }
+function userToTuning(name, u) {
+  const t = { name: '★ ' + name, sure: true, note: 'Your own tuning.', slide: !!u.slide, base: u.base || 0, holes: holesFrom(u.blow, u.draw) };
+  if (u.slide || u.keep) Object.assign(t, { drawBends: u.drawBends || {}, blowBends: u.blowBends || {}, overblows: u.overblows || [], overdraws: u.overdraws || [] });
+  return t;
+}
+function mergeUserTunings() {
+  for (const k of Object.keys(TUNINGS)) if (k.startsWith('u:')) delete TUNINGS[k];
+  for (const [n, u] of Object.entries(userTunings)) TUNINGS['u:' + n] = userToTuning(n, u);
+  const cur = harp.tuning;
+  $('tuneSel').innerHTML = Object.entries(TUNINGS).map(([v, t]) => `<option value="${v}">${t.name}${t.sure ? '' : ' ⚠️'}</option>`).join('');
+  $('tuneSel').value = TUNINGS[cur] ? cur : 'richter';
+  $('teFrom').innerHTML = $('tuneSel').innerHTML; $('teFrom').value = $('tuneSel').value;
+}
+let te = null;    // the tuning being edited: { blow: [], draw: [], slide, base, keep, drawBends... }
+function teFromTuning(key) {
+  const T = TUNINGS[key];
+  te = { blow: T.holes.map(h => h.reeds.find(r => r.dir === 'blow').semis), draw: T.holes.map(h => h.reeds.find(r => r.dir === 'draw').semis),
+         slide: !!T.slide, base: T.base || 0, drawBends: T.drawBends, blowBends: T.blowBends, overblows: T.overblows, overdraws: T.overdraws };
+  $('teSlide').checked = te.slide; $('teName').value = key.startsWith('u:') ? key.slice(2) : '';
+  drawTe();
+}
+function teNote(semis) { return midiToName(keyMidiFor(harp.key, harp.oct) + (te.base || 0) + semis); }
+function drawTe() {
+  let html = '<div class="muted">hole</div><div class="muted">blow</div><div class="muted">draw</div>';
+  te.blow.forEach((b, i) => {
+    const cell = (dir, v) => `<div class="row" style="gap:3px"><input type="number" class="chip" data-d="${dir}" data-i="${i}" value="${v}" min="-24" max="60" style="width:58px"><span class="muted">${teNote(v)}</span></div>`;
+    html += `<div style="font-weight:700;align-self:center">${i + 1}</div>${cell('blow', b)}${cell('draw', te.draw[i])}`;
+  });
+  $('teGrid').innerHTML = html; teValidate();
+}
+function teValidate() {
+  const warn = [];
+  for (const dir of ['blow', 'draw']) {
+    const seen = {};
+    te[dir].forEach((v, i) => { (seen[v] ??= []).push(i + 1); if (v < -12 || v > 52) warn.push(`${dir} ${i + 1} is out of range`); });
+    for (const [v, hs] of Object.entries(seen)) if (hs.length > 1 && !te.slide) warn.push(`${dir} holes ${hs.join(' & ')} share ${teNote(+v)}`);
+  }
+  te.blow.forEach((b, i) => { if (b === te.draw[i]) warn.push(`hole ${i + 1}: blow and draw are the same note`); });
+  $('teMsg').innerHTML = warn.length ? `⚠️ ${warn.slice(0, 5).join('; ')}${warn.length > 5 ? '…' : ''}. (Some real tunings repeat notes on purpose, so this is only a warning.)` : '✅ Looks fine.';
+}
+$('teGrid').addEventListener('input', e => { const x = e.target; if (!x.dataset.d) return; te[x.dataset.d][+x.dataset.i] = Math.round(+x.value || 0); x.nextElementSibling.textContent = teNote(te[x.dataset.d][+x.dataset.i]); teValidate(); });
+$('teLoad').addEventListener('click', () => teFromTuning($('teFrom').value));
+$('teAdd').addEventListener('click', () => { const n = te.blow.length; te.blow.push(te.blow[n - 1] + 4); te.draw.push(te.draw[n - 1] + 3); drawTe(); });
+$('teRem').addEventListener('click', () => { if (te.blow.length > 3) { te.blow.pop(); te.draw.pop(); drawTe(); } });
+$('teSlide').addEventListener('change', e => { te.slide = e.target.checked; teValidate(); });
+$('teSave').addEventListener('click', () => {
+  const name = $('teName').value.trim(); if (!name) { $('teMsg').textContent = 'Give it a name first.'; return; }
+  const u = { blow: te.blow.slice(), draw: te.draw.slice(), slide: te.slide, base: te.base, keep: !$('teAuto').checked };
+  if (u.keep) Object.assign(u, { drawBends: te.drawBends || {}, blowBends: te.blowBends || {}, overblows: te.overblows || [], overdraws: te.overdraws || [] });
+  userTunings[name] = u; localStorage.setItem('hl.tunings', JSON.stringify(userTunings));
+  mergeUserTunings(); harp.tuning = 'u:' + name; $('tuneSel').value = harp.tuning; applyHarp();
+  $('teMsg').textContent = `💾 Saved "${name}" and switched the harp to it.`;
+});
+$('teDel').addEventListener('click', () => {
+  const name = $('teName').value.trim(); if (!userTunings[name]) { $('teMsg').textContent = 'Type the name of one of your saved tunings to delete it.'; return; }
+  delete userTunings[name]; localStorage.setItem('hl.tunings', JSON.stringify(userTunings));
+  if (harp.tuning === 'u:' + name) harp.tuning = 'richter';
+  mergeUserTunings(); applyHarp(); $('teMsg').textContent = `Deleted "${name}".`;
+});
+$('teExp').addEventListener('click', async () => {
+  const data = { app: 'Harp Listener tunings', tunings: userTunings };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), file = new File([blob], 'harp-tunings.json', { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+});
+$('teImp').addEventListener('click', () => $('teFile').click());
+$('teFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()), t = d.tunings || d; let n = 0;
+    for (const [k, u] of Object.entries(t)) if (Array.isArray(u.blow) && Array.isArray(u.draw) && u.blow.length === u.draw.length) { userTunings[k] = u; n++; }
+    localStorage.setItem('hl.tunings', JSON.stringify(userTunings)); mergeUserTunings();
+    $('teMsg').textContent = `Imported ${n} tuning(s).`;
+  } catch (err) { $('teMsg').textContent = `Couldn't read that file: ${err.message}`; }
+});
+$('tuneBox').addEventListener('toggle', () => { if ($('tuneBox').open && !te) teFromTuning(harp.tuning); });
+$('keySel').addEventListener('change', () => te && drawTe());
+mergeUserTunings();
+
+/* ---------------------------------------------------------
+   3z. Backing band: drums, bass and chords made with Web Audio, no audio files.
+   Scheduled ahead on the audio clock (a "lookahead" scheduler) so it stays in time.
+   --------------------------------------------------------- */
+const BAND_STYLES = {
+  blues12: { name: '12-bar blues', prog: 'I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7', bass: 'boogie', pos: 2 },
+  quick:   { name: '12-bar quick change', prog: 'I7 IV7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7', bass: 'boogie', pos: 2 },
+  minor:   { name: 'Minor blues', prog: 'im7 im7 im7 im7 ivm7 ivm7 im7 im7 bVI7 V7 im7 V7', bass: 'minor', pos: 3 },
+  eight:   { name: '8-bar blues', prog: 'I7 V7 IV7 IV7 I7 V7 I7 V7', bass: 'boogie', pos: 2 },
+  rock:    { name: 'Rock / metal riff (power chords)', prog: 'I5 I5 bVII5 IV5', bass: 'eighths', pos: 3 },
+  drone:   { name: 'One-chord drone vamp', prog: 'I5', bass: 'drone', pos: 2 },
+};
+const ROMAN = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
+/** "IV7" / "bVI7" / "im7" / "G7" / "Am" -> { root pc, q: chord quality name } relative to the key */
+function parseChord(tok, keyPc) {
+  let m = tok.match(/^(b|#)?(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)$/);
+  let root, minor, rest;
+  if (m) { root = keyPc + ROMAN[m[2].toUpperCase()] + (m[1] === 'b' ? -1 : m[1] === '#' ? 1 : 0); minor = m[2] === m[2].toLowerCase(); rest = m[3]; }
+  else {
+    m = tok.match(/^([A-G])(#|b)?(.*)$/); if (!m) return null;
+    root = NOTE_NAMES.indexOf(m[1]) + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); rest = m[3]; minor = /^m(?!aj)/.test(rest); if (minor) rest = rest.slice(1);
+  }
+  if (rest.startsWith('m') && !rest.startsWith('maj')) { minor = true; rest = rest.slice(1); }
+  const q = rest === '5' ? 'power' : rest.startsWith('maj7') ? 'maj7' : rest.startsWith('7') ? (minor ? 'm7' : '7 (dominant)') : rest.startsWith('dim') || rest === '°' ? 'dim' : minor ? 'minor' : 'major';
+  return { root: ((root % 12) + 12) % 12, q, name: `${pcName(root)}${q === 'power' ? '5' : q === 'm7' ? 'm7' : q === '7 (dominant)' ? '7' : q === 'minor' ? 'm' : q === 'maj7' ? 'maj7' : q === 'dim' ? '°' : ''}` };
+}
+const QUAL_IV = { power: [0, 7, 12], ...CHORDS };
+const band = { on: false, next: 0, step: 0, timer: null, nodes: [], saveHi: null };
+function bandKeyPc() { return (harpRootPc() + POS_OFFSET[+$('bandPos').value - 1]) % 12; }
+function bandChords() { const k = bandKeyPc(); return $('bandProg').value.trim().split(/[\s|,]+/).filter(Boolean).map(t => parseChord(t, k)).filter(Boolean); }
+function fillBand() {
+  $('bandStyle').innerHTML = Object.entries(BAND_STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('') + '<option value="custom">My own progression</option>';
+  $('bandPos').innerHTML = POS_OFFSET.map((o, i) => `<option value="${i + 1}">pos ${i + 1}: ${pcName(harpRootPc() + o)}</option>`).join('');
+  const st = JSON.parse(localStorage.getItem('hl.band') || '{}');
+  $('bandStyle').value = st.style || 'blues12'; $('bandGroove').value = st.groove || 'shuffle';
+  $('bandPos').value = st.pos || BAND_STYLES[$('bandStyle').value]?.pos || 2;
+  $('bandProg').value = st.prog || BAND_STYLES[$('bandStyle').value]?.prog || BAND_STYLES.blues12.prog;
+  for (const id of ['bandBpm', 'bandSwing', 'volDrums', 'volBass', 'volChords']) if (st[id] != null) $(id).value = st[id];
+  $('bandBpmVal').textContent = $('bandBpm').value; $('bandSwingVal').textContent = $('bandSwing').value;
+  $('bandTones').checked = st.tones !== false;
+}
+function bandStore() {
+  const st = { style: $('bandStyle').value, groove: $('bandGroove').value, pos: $('bandPos').value, prog: $('bandProg').value, tones: $('bandTones').checked };
+  for (const id of ['bandBpm', 'bandSwing', 'volDrums', 'volBass', 'volChords']) st[id] = +$(id).value;
+  localStorage.setItem('hl.band', JSON.stringify(st));
+}
+$('bandStyle').addEventListener('change', () => {
+  const st = BAND_STYLES[$('bandStyle').value];
+  if (st) { $('bandProg').value = st.prog; $('bandPos').value = st.pos; if ($('bandStyle').value === 'rock') $('bandGroove').value = 'straight'; }
+  bandStore(); bandShowNow(0);
+});
+$('bandProg').addEventListener('input', () => { $('bandStyle').value = 'custom'; bandStore(); if (!band.on) bandShowNow(0); });
+for (const id of ['bandGroove', 'bandPos', 'bandTones']) $(id).addEventListener('change', () => { bandStore(); bandShowNow(Math.floor(band.step / 8)); });
+for (const id of ['bandBpm', 'bandSwing', 'volDrums', 'volBass', 'volChords']) $(id).addEventListener('input', () => {
+  $('bandBpmVal').textContent = $('bandBpm').value; $('bandSwingVal').textContent = $('bandSwing').value; bandStore(); });
+// --- instruments ---
+let bandNoise = null;
+function noiseBuf(ac) { if (!bandNoise || bandNoise.sampleRate !== ac.sampleRate) { bandNoise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = bandNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return bandNoise; }
+function kick(ac, t, v) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.32);
+}
+function snare(ac, t, v) {
+  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  n.buffer = noiseBuf(ac); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
+  g.gain.setValueAtTime(v * 0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  n.connect(f).connect(g).connect(ac.destination); n.start(t, Math.random()); n.stop(t + 0.2);
+  const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = 190;
+  og.gain.setValueAtTime(v * 0.4, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+  o.connect(og).connect(ac.destination); o.start(t); o.stop(t + 0.1);
+}
+function hat(ac, t, v, open) {
+  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  n.buffer = noiseBuf(ac); f.type = 'highpass'; f.frequency.value = 7000;
+  g.gain.setValueAtTime(v * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.25 : 0.05));
+  n.connect(f).connect(g).connect(ac.destination); n.start(t, Math.random()); n.stop(t + 0.3);
+}
+function bassNote(ac, t, midi, len, v) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.value = midiToFreq(midi); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 2;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.setTargetAtTime(v * 0.6, t + 0.02, 0.1);
+  g.gain.setValueAtTime(v * 0.6, t + len * 0.9); g.gain.linearRampToValueAtTime(0.0001, t + len);
+  o.connect(f).connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.02);
+}
+function chordHit(ac, t, ch, len, v, power) {
+  const ivs = QUAL_IV[ch.q] || [0, 4, 7], base = 48 + ch.root + (ch.root > 6 ? -12 : 0) + 12;
+  const out = ac.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v, t + 0.015);
+  out.gain.setTargetAtTime(v * 0.5, t + 0.03, 0.2); out.gain.setValueAtTime(v * 0.5, t + len * 0.85); out.gain.linearRampToValueAtTime(0.0001, t + len);
+  let dest = out;
+  if (power) { const sh = ac.createWaveShaper(); sh.curve = gritCurve(1); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500; out.connect(sh).connect(lp).connect(ac.destination); }
+  else { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; out.connect(lp).connect(ac.destination); }
+  for (const iv of ivs) for (const det of [-4, 4]) {
+    const o = ac.createOscillator(); o.type = power ? 'sawtooth' : 'triangle'; o.frequency.value = midiToFreq(base + iv); o.detune.value = det;
+    o.connect(dest); o.start(t); o.stop(t + len + 0.02);
+  }
+}
+// --- the pattern: 8 steps (eighth notes) per bar ---
+function bandSchedule() {
+  const ac = synthCtx, spb = 60 / +$('bandBpm').value, slow = $('bandGroove').value === 'slow';
+  const stepLen = spb / 2, chords = bandChords(); if (!chords.length) return;
+  const vD = +$('volDrums').value / 100 * 0.9, vB = +$('volBass').value / 100 * 0.35, vC = +$('volChords').value / 100 * 0.07;
+  const style = BAND_STYLES[$('bandStyle').value]?.bass || 'boogie';
+  while (band.next < ac.currentTime + 0.2) {
+    const bar = Math.floor(band.step / 8), s8 = band.step % 8, ch = chords[bar % chords.length];
+    const sw = $('bandGroove').value === 'straight' ? 0 : +$('bandSwing').value / 100;
+    const t = band.next + (s8 % 2 ? stepLen * sw * 0.33 : 0);           // swung off-beats
+    // drums
+    if (s8 === 0 || s8 === 4 || (s8 === 5 && !slow && style !== 'drone')) kick(ac, t, vD * (s8 === 5 ? 0.6 : 1));
+    if (s8 === 2 || s8 === 6) snare(ac, t, vD * (slow ? 0.7 : 1));
+    if (!slow || s8 % 2 === 0) hat(ac, t, vD * (s8 % 2 ? 0.6 : 1), s8 === 7 && style === 'eighths');
+    // bass
+    const r = 36 + ch.root + (ch.root > 7 ? -12 : 0) + 12, minor = ch.q === 'minor' || ch.q === 'm7';
+    if (style === 'drone') { if (s8 === 0) bassNote(ac, t, r, spb * 4, vB); }
+    else if (style === 'eighths') bassNote(ac, t, r, stepLen * 0.9, vB);
+    else { const walk = style === 'minor' || minor ? [0, 3, 7, 10, 12, 10, 7, 3] : [0, 4, 7, 9, 10, 9, 7, 4];
+      if (s8 % 2 === 0 || !slow) bassNote(ac, t, r + walk[s8], stepLen * (slow ? 1.8 : 0.9), vB); }
+    // chords: comping on 2 and 4 (stabs), sustained for the drone and the rock riff
+    if (style === 'drone') { if (s8 === 0) chordHit(ac, t, ch, spb * 4, vC, false); }
+    else if (style === 'eighths') { if (s8 % 2 === 0) chordHit(ac, t, ch, stepLen * 0.9, vC * 1.4, true); }
+    else if (s8 === 2 || s8 === 6 || (s8 === 3 && !slow)) chordHit(ac, t, ch, stepLen * 0.8, vC, false);
+    if (s8 === 0) { const b = bar; setTimeout(() => band.on && bandShowNow(b), Math.max(0, (t - ac.currentTime) * 1000)); }
+    band.next += stepLen; band.step++;
+  }
+}
+function bandShowNow(bar) {
+  const chords = bandChords(); if (!chords.length) { $('bandNow').textContent = 'Type some chords first.'; return; }
+  const ch = chords[bar % chords.length], nx = chords[(bar + 1) % chords.length];
+  $('bandNow').innerHTML = band.on ? `Bar ${bar % chords.length + 1}/${chords.length} · now <b style="font-size:1.2rem">${ch.name}</b> · next ${nx.name}` :
+    `Key ${pcName(bandKeyPc())} · ${chords.map(c => c.name).join(' ')}`;
+  if (band.on && $('bandTones').checked) {
+    hi.mode = 'chord'; hi.root = ch.root; hi.chord = ch.q === 'power' ? 'major' : ch.q; applyHighlight();
+  }
+}
+$('bandPlay').addEventListener('click', () => {
+  if (band.on) {
+    band.on = false; clearInterval(band.timer); $('bandPlay').textContent = '▶ Play backing';
+    if (band.saveHi) { Object.assign(hi, band.saveHi); band.saveHi = null; fillHiSelects(); applyHighlight(); }
+    bandShowNow(0); return;
+  }
+  synthCtx ??= new AudioContext({ latencyHint: 'interactive' }); synthCtx.resume();
+  band.on = true; band.step = 0; band.next = synthCtx.currentTime + 0.1;
+  if ($('bandTones').checked) band.saveHi = { mode: hi.mode, root: hi.root, chord: hi.chord };
+  band.timer = setInterval(bandSchedule, 25); bandSchedule();
+  $('bandPlay').textContent = '⏹ Stop backing';
+});
+setTimeout(() => { fillBand(); bandShowNow(0); }, 0);   // after the scale section below has set up
+$('keySel').addEventListener('change', () => { const v = $('bandPos').value; fillBand(); $('bandPos').value = v; bandShowNow(0); });
+
+/* ---------------------------------------------------------
+   3y. Scales, chords, intervals and the circle of fifths on the harp chart
+   --------------------------------------------------------- */
+const IV_NAME = ['R', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
+const MODE_OF_POS = { 1: 'Ionian (major)', 2: 'Mixolydian', 3: 'Dorian', 4: 'Aeolian (minor)', 5: 'Phrygian', 6: 'Locrian', 12: 'Lydian' };
+let customScales = {}; try { customScales = JSON.parse(localStorage.getItem('hl.cscales') || '{}'); } catch { customScales = {}; }
+const hi = Object.assign({ mode: 'off', scale: 'major', chord: 'major', root: null, lab: 'notes', fade: 25, targets: [] },
+  (() => { try { return JSON.parse(localStorage.getItem('hl.hi') || '{}'); } catch { return {}; } })());
+const harpRootPc = () => (keyMidiFor(harp.key, 0) % 12 + 12) % 12;
+if (hi.root == null) hi.root = (harpRootPc() + 7) % 12;          // 2nd position by default
+const allScales = () => ({ ...SCALES, ...Object.fromEntries(Object.entries(customScales).map(([k, v]) => ['c:' + k, { name: '★ ' + k, iv: v }])) });
+function hiSet() {
+  if (hi.mode === 'scale') return new Set((allScales()[hi.scale] || SCALES.major).iv);
+  if (hi.mode === 'chord') return new Set(CHORDS[hi.chord] || CHORDS.major);
+  return null;
+}
+const hiName = () => `${pcName(hi.root)} ${hi.mode === 'chord' ? hi.chord : (allScales()[hi.scale] || SCALES.major).name}`;
+function hiStore() { try { localStorage.setItem('hl.hi', JSON.stringify(hi)); } catch {} }
+function fillHiSelects() {
+  const sc = allScales();
+  $('hiScale').innerHTML = Object.entries(sc).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+  $('hiChord').innerHTML = Object.keys(CHORDS).map(k => `<option>${k}</option>`).join('');
+  $('hiRoot').innerHTML = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  if (!sc[hi.scale]) hi.scale = 'major';
+  $('hiMode').value = hi.mode; $('hiScale').value = hi.scale; $('hiChord').value = hi.chord; $('hiRoot').value = hi.root;
+  $('hiFade').value = hi.fade; document.querySelector(`input[name=hiLab][value=${hi.lab}]`).checked = true;
+}
+/** Re-label and colour the chart cells for the current highlight. */
+function applyHighlight() {
+  const set = hiSet(), tg = new Set(hi.targets);
+  $('harp').style.setProperty('--fade', (1 - hi.fade / 100 * 0.9).toFixed(2));
+  const byId = Object.fromEntries(harpMap.map(e => [e.id, e]));
+  for (const el of document.querySelectorAll('#harp .cell[data-id]')) {
+    const e = byId[el.dataset.id]; if (!e) continue;
+    const iv = ((e.midi - hi.root) % 12 + 12) % 12;
+    el.classList.toggle('inS', !!set && set.has(iv));
+    el.classList.toggle('outS', !!set && !set.has(iv));
+    el.classList.toggle('rootS', !!set && iv === 0);
+    el.classList.toggle('tgtS', tg.has(iv) && (!set || set.has(iv)));
+    el.textContent = hi.lab === 'iv' ? IV_NAME[iv] : (showOct ? midiToName(e.midi) : NOTE_NAMES[((e.midi % 12) + 12) % 12]);
+  }
+  const pos = (((hi.root - harpRootPc()) % 12 + 12) % 12), p = POS_OFFSET.indexOf(pos) + 1;
+  $('hiInfo').innerHTML = set
+    ? `<b>${hiName()}</b>: ${[...set].sort((a, b) => a - b).map(i => pcName(hi.root + i)).join(' ')} · on your ${harp.key} harp that's <b>position ${p}</b>${MODE_OF_POS[p] ? ` (${MODE_OF_POS[p]})` : ''}.` +
+      ` ${harpMap.filter(e => set.has(((e.midi - hi.root) % 12 + 12) % 12) && ['blow', 'draw'].includes(e.tech)).length} notes need no bends.`
+    : `Root ${pcName(hi.root)} = position ${p} on your ${harp.key} harp. Pick a scale or chord to light it up.`;
+  drawCof();
+}
+// circle of fifths
+function arc(r1, r2, a1, a2) {
+  const P = (r, a) => `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`;
+  return `M${P(r2, a1)} A${r2} ${r2} 0 0 1 ${P(r2, a2)} L${P(r1, a2)} A${r1} ${r1} 0 0 0 ${P(r1, a1)} Z`;
+}
+function drawCof() {
+  const hk = harpRootPc(); let svg = '';
+  for (let i = 0; i < 12; i++) {
+    const pc = (i * 7) % 12, a1 = (i - 0.5) * Math.PI / 6, a2 = (i + 0.5) * Math.PI / 6, am = i * Math.PI / 6;
+    const pos = POS_OFFSET.indexOf((pc - hk + 12) % 12) + 1, sel = pc === hi.root;
+    const inKey = [0, 2, 4, 5, 7, 9, 11].includes((pc - hk + 12) % 12);
+    const T = (r, t) => `<text x="${(r * Math.sin(am)).toFixed(1)}" y="${(-r * Math.cos(am)).toFixed(1)}">${t}</text>`;
+    svg += `<path d="${arc(112, 156, a1, a2)}" data-pc="${pc}" data-k="maj" fill="${sel ? '#ffd54a' : inKey ? '#2a4a72' : '#1d2530'}"/>`;
+    svg += `<path d="${arc(76, 112, a1, a2)}" data-pc="${(pc + 9) % 12}" data-k="min" fill="${sel && hi.mode === 'chord' && hi.chord === 'minor' ? '#ffd54a' : '#22303d'}"/>`;
+    svg += `<path d="${arc(44, 76, a1, a2)}" data-pc="${pc}" data-k="pos" fill="${pos <= 3 ? '#1c4d33' : '#1a2229'}"/>`;
+    svg += T(134, pcName(pc)) + T(94, pcName(pc + 9) + 'm') + T(60, pos);
+  }
+  svg += `<text x="0" y="-8" style="font-size:12px">${harp.key} harp</text><text x="0" y="10" style="font-size:10px;fill:#8b95a1">positions</text>`;
+  $('cof').innerHTML = svg;
+}
+$('cof').addEventListener('click', e => {
+  const p = e.target.closest('path'); if (!p) return;
+  hi.root = +p.dataset.pc;
+  if (p.dataset.k === 'min') { hi.mode = 'chord'; hi.chord = 'minor'; }
+  else if (p.dataset.k === 'maj' && hi.mode === 'off') hi.mode = 'scale';
+  fillHiSelects(); hiStore(); applyHighlight();
+});
+// 7 chord buttons: the chords that live in the harp's key (I ii iii IV V vi vii°)
+function drawChordBtns() {
+  const hk = harpRootPc(), deg = [[0, 'major', 'I'], [2, 'minor', 'ii'], [4, 'minor', 'iii'], [5, 'major', 'IV'], [7, 'major', 'V'], [9, 'minor', 'vi'], [11, 'dim', 'vii°']];
+  $('chordBtns').innerHTML = deg.map(([iv, q, r]) => `<button type="button" class="chip" data-r="${(hk + iv) % 12}" data-q="${q}">${r} ${pcName(hk + iv)}${q === 'minor' ? 'm' : q === 'dim' ? '°' : ''}</button>`).join('');
+}
+$('chordBtns').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  hi.mode = 'chord'; hi.chord = b.dataset.q; hi.root = +b.dataset.r; fillHiSelects(); hiStore(); applyHighlight();
+});
+// target notes
+$('tgtRow').innerHTML = IV_NAME.map((n, i) => `<button type="button" class="chip ivbtn" data-iv="${i}">${n}</button>`).join('');
+function drawTgt() { for (const b of $('tgtRow').children) b.classList.toggle('on', hi.targets.includes(+b.dataset.iv)); }
+$('tgtRow').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const iv = +b.dataset.iv;
+  hi.targets = hi.targets.includes(iv) ? hi.targets.filter(x => x !== iv) : [...hi.targets, iv];
+  drawTgt(); hiStore(); applyHighlight();
+});
+for (const [id, k] of [['hiMode', 'mode'], ['hiScale', 'scale'], ['hiChord', 'chord'], ['hiRoot', 'root']])
+  $(id).addEventListener('change', e => { hi[k] = k === 'root' ? +e.target.value : e.target.value; if (k !== 'mode' && hi.mode === 'off') { hi.mode = k === 'chord' ? 'chord' : 'scale'; $('hiMode').value = hi.mode; } hiStore(); applyHighlight(); });
+for (const r of document.querySelectorAll('input[name=hiLab]')) r.addEventListener('change', e => { hi.lab = e.target.value; hiStore(); applyHighlight(); });
+$('hiFade').addEventListener('input', e => { hi.fade = +e.target.value; hiStore(); applyHighlight(); });
+// custom scale builder
+let csIv = new Set([0]);
+function drawCs() { $('csRow').innerHTML = IV_NAME.map((n, i) => `<button type="button" class="chip ivbtn${csIv.has(i) ? ' on' : ''}" data-iv="${i}">${n}</button>`).join(''); }
+$('csRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const iv = +b.dataset.iv; if (iv) csIv.has(iv) ? csIv.delete(iv) : csIv.add(iv); drawCs(); });
+$('csSave').addEventListener('click', () => {
+  const name = $('csName').value.trim(); if (!name) { $('csMsg').textContent = 'Give it a name.'; return; }
+  if (csIv.size < 2) { $('csMsg').textContent = 'Pick at least 2 notes.'; return; }
+  customScales[name] = [...csIv].sort((a, b) => a - b); localStorage.setItem('hl.cscales', JSON.stringify(customScales));
+  hi.mode = 'scale'; hi.scale = 'c:' + name; fillHiSelects(); hiStore(); applyHighlight(); fillCustomIntoPractice();
+  $('csMsg').textContent = `Saved "${name}". It's now in the scale lists (★).`;
+});
+$('csDel').addEventListener('click', () => {
+  const name = $('csName').value.trim(); if (!customScales[name]) { $('csMsg').textContent = 'Type the name of a saved scale to delete it.'; return; }
+  delete customScales[name]; localStorage.setItem('hl.cscales', JSON.stringify(customScales)); fillHiSelects(); applyHighlight(); fillCustomIntoPractice();
+  $('csMsg').textContent = `Deleted "${name}".`;
+});
+$('hiScale').addEventListener('change', () => { const k = $('hiScale').value; if (k.startsWith('c:')) { $('csName').value = k.slice(2); csIv = new Set(customScales[k.slice(2)]); drawCs(); } });
+/** Custom scales also show up in the practice scale generator. */
+function fillCustomIntoPractice() {
+  for (const k of Object.keys(SCALES)) if (k.startsWith('c:')) delete SCALES[k];
+  for (const [k, v] of Object.entries(customScales)) SCALES['c:' + k] = { name: '★ ' + k, iv: v };
+  const cur = $('scaleSel').value;
+  $('scaleSel').innerHTML = Object.entries(SCALES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+  if (SCALES[cur]) $('scaleSel').value = cur;
+}
+window.hiReady = true;
+fillHiSelects(); drawTgt(); drawCs(); drawChordBtns(); fillCustomIntoPractice(); applyHighlight();
+$('keySel').addEventListener('change', () => { drawChordBtns(); applyHighlight(); });
+
+/* ---------------------------------------------------------
+   3r2. Mic capture for the 30 s loop and saved recordings.
+   A ScriptProcessor copies raw mic samples while listening: the last 30 s
+   live in a ring buffer; "Record" keeps everything until you stop.
+   --------------------------------------------------------- */
+const cap = { sp: null, ring: null, w: 0, full: false, rec: null, recLen: 0, startedAt: 0 };
+function capStart() {
+  if (!ctx || cap.sp) return;
+  cap.ring = new Float32Array(ctx.sampleRate * 30); cap.w = 0; cap.full = false;
+  cap.sp = ctx.createScriptProcessor(4096, 1, 1);
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  cap.sp.onaudioprocess = ev => {
+    const d = ev.inputBuffer.getChannelData(0), R = cap.ring;
+    for (let i = 0; i < d.length; i++) { R[cap.w++] = d[i]; if (cap.w >= R.length) { cap.w = 0; cap.full = true; } }
+    if (cap.rec) { cap.rec.push(new Float32Array(d)); cap.recLen += d.length; }
+  };
+  source.connect(cap.sp); cap.sp.connect(mute).connect(ctx.destination);
+}
+function last30() {
+  if (!cap.ring) return null;
+  const R = cap.ring; if (!cap.full) return R.slice(0, cap.w);
+  const out = new Float32Array(R.length); out.set(R.subarray(cap.w)); out.set(R.subarray(0, cap.w), R.length - cap.w); return out;
+}
+function playPcm(data, rate) {
+  synthCtx ??= new AudioContext(); synthCtx.resume();
+  const b = synthCtx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0);
+  const s = synthCtx.createBufferSource(); s.buffer = b;
+  if ($('mtOn').checked) s.connect(metalChain(synthCtx).input); else s.connect(synthCtx.destination);
+  s.start(); return s;
+}
+/* ---------------------------------------------------------
+   3m2. Metal mode: gate → distortion → tone → amp cabinet → delay + reverb.
+   The cabinet and room are made from shaped noise (no audio files).
+   --------------------------------------------------------- */
+const mt = {};
+for (const id of ['mtDrive', 'mtTone', 'mtGate', 'mtDelay', 'mtVerb', 'mtVol']) { const v = localStorage.getItem('hl.' + id); if (v != null) $(id).value = v; }
+$('mtOn').checked = localStorage.getItem('hl.mtOn') === '1';
+function irNoise(ac, secs, decay, shape) {
+  const n = Math.floor(ac.sampleRate * secs), b = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * (shape ? shape(i / ac.sampleRate) : 1); }
+  return b;
+}
+function distCurve(drive) {
+  const n = 2048, c = new Float32Array(n), k = 2 + drive * 60;
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) * 0.9 + 0.1 * Math.sign(x) * Math.min(1, Math.abs(k * x * 0.5)); }
+  return c;
+}
+/** Build (or reuse) the effect chain on an audio context. Returns { input } to connect a source into. */
+function metalChain(ac) {
+  if (mt[ac.__id ??= Math.random()]?.ac === ac) { metalUpdate(mt[ac.__id]); return mt[ac.__id]; }
+  const ch = { ac };
+  ch.input = ac.createGain();
+  ch.pre = ac.createBiquadFilter(); ch.pre.type = 'highpass'; ch.pre.frequency.value = 150;      // tighten the low end before distortion
+  ch.shaper = ac.createWaveShaper(); ch.shaper.oversample = '4x';
+  ch.tone = ac.createBiquadFilter(); ch.tone.type = 'lowpass'; ch.tone.Q.value = 0.8;
+  ch.mid = ac.createBiquadFilter(); ch.mid.type = 'peaking'; ch.mid.frequency.value = 900; ch.mid.Q.value = 0.9; ch.mid.gain.value = -4;   // metal "scoop"
+  ch.cab = ac.createConvolver(); ch.cab.normalize = true;
+  ch.cab.buffer = irNoise(ac, 0.04, 6, t => 1 + 0.6 * Math.sin(2 * Math.PI * 110 * t));            // short boxy speaker-cabinet response
+  ch.cabLp = ac.createBiquadFilter(); ch.cabLp.type = 'lowpass'; ch.cabLp.frequency.value = 5000;
+  ch.dry = ac.createGain();
+  ch.delay = ac.createDelay(1.5); ch.delay.delayTime.value = 0.32; ch.fb = ac.createGain(); ch.dl = ac.createGain();
+  ch.verb = ac.createConvolver(); ch.verb.buffer = irNoise(ac, 1.8, 3); ch.vl = ac.createGain();
+  ch.out = ac.createGain();
+  ch.input.connect(ch.pre).connect(ch.shaper).connect(ch.tone).connect(ch.mid).connect(ch.cab).connect(ch.cabLp);
+  ch.cabLp.connect(ch.dry).connect(ch.out);
+  ch.cabLp.connect(ch.delay); ch.delay.connect(ch.fb).connect(ch.delay); ch.delay.connect(ch.dl).connect(ch.out);
+  ch.cabLp.connect(ch.verb).connect(ch.vl).connect(ch.out);
+  ch.out.connect(ac.destination);
+  mt[ac.__id] = ch; metalUpdate(ch); return ch;
+}
+function metalUpdate(ch) {
+  const v = id => +$(id).value / 100;
+  ch.shaper.curve = distCurve(v('mtDrive'));
+  ch.tone.frequency.value = 1200 + v('mtTone') * 6000;
+  ch.fb.gain.value = 0.25 + v('mtDelay') * 0.3; ch.dl.gain.value = v('mtDelay') * 0.6;
+  ch.vl.gain.value = v('mtVerb') * 0.8; ch.out.gain.value = v('mtVol') * 0.7;
+}
+for (const id of ['mtDrive', 'mtTone', 'mtGate', 'mtDelay', 'mtVerb', 'mtVol']) $(id).addEventListener('input', () => {
+  localStorage.setItem('hl.' + id, $(id).value); for (const ch of Object.values(mt)) metalUpdate(ch); });
+$('mtOn').addEventListener('change', e => { localStorage.setItem('hl.mtOn', e.target.checked ? '1' : '0'); monitorUpdate(); });
+$('mtMon').addEventListener('change', monitorUpdate);
+// live monitor: mic → noise gate (ScriptProcessor) → chain (or clean) → headphones
+let mon = null;
+function monitorUpdate() {
+  if (mon) { try { source.disconnect(mon.gate); mon.gate.disconnect(); } catch {} mon = null; }
+  if (!$('mtMon').checked) return;
+  if (!ctx) { $('mtMon').checked = false; $('status').textContent = 'Tap Start listening first, then turn on monitoring.'; return; }
+  const gate = ctx.createScriptProcessor(512, 1, 1); let env = 0, g = 0;
+  gate.onaudioprocess = ev => {
+    const x = ev.inputBuffer.getChannelData(0), y = ev.outputBuffer.getChannelData(0), th = Math.pow(10, (-70 + +$('mtGate').value * 0.5) / 20);
+    for (let i = 0; i < x.length; i++) { env = Math.max(Math.abs(x[i]), env * 0.999); const tgt = env > th ? 1 : 0; g += (tgt - g) * (tgt ? 0.02 : 0.0015); y[i] = x[i] * g; }
+  };
+  source.connect(gate);
+  if ($('mtOn').checked) gate.connect(metalChain(ctx).input); else { const o = ctx.createGain(); o.gain.value = 0.8; gate.connect(o).connect(ctx.destination); }
+  mon = { gate };
+}
+let playing = null;
+function stopPlaying() { try { playing?.stop(); } catch {} playing = null; }
+$('loop30').addEventListener('click', () => {
+  const d = last30(); if (!d || !d.length) { $('recInfo').textContent = 'Tap Start listening first; the loop keeps the last 30 s you played.'; return; }
+  stopPlaying(); playing = playPcm(d, ctx.sampleRate);
+  $('recInfo').textContent = `▶ Playing the last ${(d.length / ctx.sampleRate).toFixed(0)} s (use headphones, or the mic hears it).`;
+});
+$('loop30Save').addEventListener('click', async () => {
+  const d = last30(); if (!d || !d.length) { $('recInfo').textContent = 'Nothing captured yet.'; return; }
+  await recSave(d, ctx.sampleRate, 'Loop ' + new Date().toLocaleTimeString()); $('recInfo').textContent = '💾 Kept the last 30 s.';
+});
+$('recBtn').addEventListener('click', async () => {
+  if (!ctx) { $('recInfo').textContent = 'Tap Start listening first.'; return; }
+  if (!cap.rec) { cap.rec = []; cap.recLen = 0; cap.startedAt = performance.now(); $('recBtn').textContent = '⏹ Stop and save'; recTimer(); return; }
+  const parts = cap.rec, n = cap.recLen; cap.rec = null; $('recBtn').textContent = '⏺ Record (no time limit)';
+  const d = new Float32Array(n); let o = 0; for (const p of parts) { d.set(p, o); o += p.length; }
+  await recSave(d, ctx.sampleRate, 'Take ' + new Date().toLocaleString());
+  $('recInfo').textContent = `💾 Saved ${(n / ctx.sampleRate).toFixed(1)} s.`;
+});
+function recTimer() { if (!cap.rec) return; $('recInfo').textContent = `🔴 Recording ${((performance.now() - cap.startedAt) / 1000).toFixed(0)} s…`; setTimeout(recTimer, 500); }
+async function recStore(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('recs', mode); const r = fn(tx.objectStore('recs')); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); }); }
+async function recSave(data, rate, name) {
+  const id = Date.now();
+  // store as 16-bit to halve the size
+  const pcm = new Int16Array(data.length); for (let i = 0; i < data.length; i++) pcm[i] = Math.max(-1, Math.min(1, data[i])) * 32767;
+  await recStore('readwrite', st => st.put({ id, name, date: new Date().toISOString(), rate, pcm, harp: `${harp.key} ${TUNINGS[harp.tuning].name}`, tags: '' }, id));
+  recList();
+}
+async function recAll() { try { const db = await idb(); return await new Promise(r => { const q = db.transaction('recs').objectStore('recs').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); }); } catch { return []; } }
+function wavBlob(pcm, rate) {
+  const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(b, 44).set(pcm); return new Blob([b], { type: 'audio/wav' });
+}
+async function recList() {
+  const all = (await recAll()).sort((a, b) => b.id - a.id);
+  let used = '';
+  try { const e = await navigator.storage.estimate(); used = ` · storage used ${(e.usage / 1e6).toFixed(1)} MB of ${(e.quota / 1e6).toFixed(0)} MB`; } catch {}
+  $('recList').innerHTML = (all.length ? '' : '<div class="muted" style="font-size:.8rem">No saved recordings yet.</div>') + all.map(r => `
+    <div class="row" style="gap:4px;align-items:center;margin:4px 0;flex-wrap:wrap" data-id="${r.id}">
+      <span style="flex:1;min-width:120px;font-size:.85rem"><b>${r.name.replace(/</g, '&lt;')}</b><br><span class="muted">${(r.pcm.length / r.rate).toFixed(1)} s · ${r.harp}${r.tags ? ' · ' + r.tags.replace(/</g, '&lt;') : ''}</span></span>
+      <button type="button" class="chip" data-a="play">▶</button><button type="button" class="chip" data-a="ren">✏️</button>
+      <button type="button" class="chip" data-a="wav">⬇️ WAV</button><button type="button" class="chip" data-a="del">🗑️</button>
+    </div>`).join('') + `<div class="muted" style="font-size:.75rem">${all.length} recording(s)${used}</div>`;
+}
+$('recList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +b.closest('[data-id]').dataset.id, r = (await recAll()).find(x => x.id === id); if (!r) return;
+  if (b.dataset.a === 'play') { stopPlaying(); const f = new Float32Array(r.pcm.length); for (let i = 0; i < f.length; i++) f[i] = r.pcm[i] / 32767; playing = playPcm(f, r.rate); }
+  if (b.dataset.a === 'del') { await recStore('readwrite', st => st.delete(id)); recList(); }
+  if (b.dataset.a === 'ren') {
+    const row = b.closest('[data-id]'); row.querySelector('span').innerHTML =
+      `<input class="chip" style="width:100%;text-align:left" value="${r.name.replace(/"/g, '&quot;')}" data-k="name"><input class="chip" style="width:100%;text-align:left;margin-top:3px" placeholder="tags, e.g. lazy, bends" value="${(r.tags || '').replace(/"/g, '&quot;')}" data-k="tags">`;
+    b.textContent = '✔'; b.dataset.a = 'ok';
+    return;
+  }
+  if (b.dataset.a === 'ok') { const row = b.closest('[data-id]'); r.name = row.querySelector('[data-k=name]').value || r.name; r.tags = row.querySelector('[data-k=tags]').value; await recStore('readwrite', st => st.put(r, id)); recList(); }
+  if (b.dataset.a === 'wav') {
+    const blob = wavBlob(r.pcm, r.rate), file = new File([blob], `${r.name.replace(/[^\w -]+/g, '_')}.wav`, { type: 'audio/wav' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: r.name }); return; } catch {} }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+});
+$('recsBox').addEventListener('toggle', () => { if ($('recsBox').open) { recList(); drawHist(); } });
+
+/* ---- practice history and charts ---- */
+let hist = []; try { hist = JSON.parse(localStorage.getItem('hl.hist') || '[]'); } catch { hist = []; }
+function recordHistory(L, secs, pct) {
+  const errs = L.items.filter(it => it.err != null).map(it => it.err * 1000);
+  const bends = {};
+  for (const p of L.trace || []) {                       // average cents error on bent notes you hit
+    if (p.p == null) continue;
+    const it = L.items.find(it => it.state === 1 && p.t >= it.t + 0.08 && p.t <= it.t + it.len); if (!it) continue;
+    for (const e of itemParts(it.id)) if (e.depth && Math.abs(p.p - e.midi) < 0.6) (bends[tabLabel(e)] ??= []).push(Math.abs(p.p - e.midi) * 100);
+  }
+  hist.push({ d: Date.now(), secs, pct, mode: L.mode, song: L.label, harp: harp.key,
+    tm: errs.length ? Math.round(errs.reduce((a, b) => a + Math.abs(b), 0) / errs.length) : null,
+    bends: Object.fromEntries(Object.entries(bends).map(([k, v]) => [k, Math.round(v.reduce((a, b) => a + b, 0) / v.length)])) });
+  if (hist.length > 1000) hist = hist.slice(-1000);
+  try { localStorage.setItem('hl.hist', JSON.stringify(hist)); } catch {}
+  if ($('recsBox').open) drawHist();
+}
+function drawHist() {
+  const c = $('histChart'), dpr = devicePixelRatio || 1, W = c.clientWidth || 300, H = 150;
+  c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  // bars: minutes per day (last 14 days) · line: accuracy % of each run (last 30 runs)
+  const day = d => dayKey(new Date(d)), today = new Date(), keys = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); keys.push(dayKey(d)); }
+  const mins = keys.map(k => (days[k] || 0) / 60), mx = Math.max(10, ...mins), bw = (W - 30) / 14;
+  g.font = '9px system-ui'; g.fillStyle = '#5b6573'; g.fillText(`${Math.round(mx)} min`, 2, 10); g.fillText('100%', W - 26, 10);
+  keys.forEach((k, i) => { const h = mins[i] / mx * (H - 30); g.fillStyle = '#2f7df6'; g.fillRect(20 + i * bw + 2, H - 16 - h, bw - 4, h); });
+  g.fillStyle = '#5b6573'; g.fillText('14 days ago', 20, H - 4); g.fillText('today', W - 34, H - 4);
+  const runs = hist.slice(-30);
+  if (runs.length > 1) {
+    g.strokeStyle = '#3ecf8e'; g.lineWidth = 2; g.beginPath();
+    runs.forEach((r, i) => { const x = 20 + i / (runs.length - 1) * (W - 30), y = H - 16 - r.pct / 100 * (H - 30); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  // text summary: timing trend and weakest bends
+  const tm = hist.filter(h => h.tm != null).slice(-10), bendAll = {};
+  for (const h of hist.slice(-50)) for (const [k, v] of Object.entries(h.bends || {})) (bendAll[k] ??= []).push(v);
+  const weak = Object.entries(bendAll).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const total = Object.values(days).reduce((a, b) => a + b, 0);
+  $('histInfo').innerHTML = `Blue bars = minutes practised per day · green line = accuracy of your last ${runs.length} runs.<br>` +
+    `${hist.length} runs logged, ${Math.round(total / 60)} min in total.` +
+    (tm.length ? ` Timing (last ${tm.length} Arcade runs): on average ${Math.round(tm.reduce((a, b) => a + b.tm, 0) / tm.length)} ms off the beat.` : '') +
+    (weak.length ? `<br>Bends to work on (average cents off): ${weak.map(([k, v]) => `<b>${k}</b> ${v.toFixed(0)}¢`).join(', ')}.` : '');
+}
+
+/* ---- full backup / restore (one JSON file, everything stays on your device) ---- */
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+$('bkSave').addEventListener('click', async () => {
+  const data = { app: 'Harp Listener', ver: APP_VER, date: new Date().toISOString(), local: {} };
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('hl.')) data.local[k] = localStorage.getItem(k); }
+  if ($('bkFull').checked) {
+    data.samples = Object.fromEntries(Object.entries(mine).map(([k, r]) => [k, { rate: r.rate, f32: b64(new Uint8Array(r.data.buffer.slice(0))) }]));
+    data.recs = (await recAll()).map(r => ({ ...r, pcm: b64(new Uint8Array(r.pcm.buffer.slice(0))) }));
+  }
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const name = `harp-listener-backup-${dayKey(new Date())}.json`, file = new File([blob], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); $('bkMsg').textContent = 'Backup shared.'; return; } catch {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $('bkMsg').textContent = `Saved ${name} (${(blob.size / 1e6).toFixed(2)} MB).`;
+});
+$('bkLoad').addEventListener('click', () => $('bkFile').click());
+$('bkFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app !== 'Harp Listener') throw new Error('not a Harp Listener backup');
+    for (const [k, v] of Object.entries(data.local || {})) localStorage.setItem(k, v);
+    for (const [k, r] of Object.entries(data.samples || {})) await mineSave(+k, { rate: r.rate, data: new Float32Array(unb64(r.f32).buffer) });
+    for (const r of data.recs || []) await recStore('readwrite', st => st.put({ ...r, pcm: new Int16Array(unb64(r.pcm).buffer) }, r.id));
+    $('bkMsg').textContent = `Restored backup from ${data.date?.slice(0, 10)}. Reloading…`;
+    setTimeout(() => location.reload(), 1200);
+  } catch (err) { $('bkMsg').textContent = `Couldn't restore: ${err.message}`; }
+});
+
+/* ---------------------------------------------------------
+   3x. My harp's real sound: record each hole once (blow and draw), keep the
+   recordings on the phone (IndexedDB), and play songs with them. Bends and
+   missing notes use the nearest recording, slightly re-pitched.
+   --------------------------------------------------------- */
+let mine = {};                                   // midi -> { rate, data: Float32Array }
+const mineBufs = new WeakMap();                  // AudioContext -> { midi: AudioBuffer }
+function idb() {
+  return new Promise((res, rej) => { const r = indexedDB.open('harp-listener', 2);
+    r.onupgradeneeded = () => { for (const n of ['samples', 'recs']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+async function mineLoad() {
+  try {
+    const db = await idb(), tx = db.transaction('samples'), st = tx.objectStore('samples');
+    const keys = await new Promise(r => { const q = st.getAllKeys(); q.onsuccess = () => r(q.result); });
+    const vals = await new Promise(r => { const q = st.getAll(); q.onsuccess = () => r(q.result); });
+    mine = {}; keys.forEach((k, i) => mine[k] = vals[i]);
+  } catch { mine = {}; }
+  mineStatus();
+}
+async function mineSave(midi, rec) {
+  mine[midi] = rec;
+  try { const db = await idb(); db.transaction('samples', 'readwrite').objectStore('samples').put(rec, midi); } catch {}
+}
+function mineStatus() {
+  const n = Object.keys(mine).length;
+  $('useMine').disabled = !n;
+  $('useMine').parentElement.title = n ? `${n} notes recorded` : 'Record your harp first';
+  if (!n) $('useMine').checked = false;
+}
+$('useMine').checked = localStorage.getItem('hl.useMine') === '1';
+$('useMine').addEventListener('change', e => localStorage.setItem('hl.useMine', e.target.checked ? '1' : '0'));
+mineLoad();
+function sampleVoice(ac, freq, at, len, vol) {
+  const m = 69 + 12 * Math.log2(freq / 440);
+  const keys = Object.keys(mine).map(Number), k = keys.reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a);
+  let bufs = mineBufs.get(ac); if (!bufs) mineBufs.set(ac, bufs = {});
+  if (!bufs[k]) { const r = mine[k]; bufs[k] = ac.createBuffer(1, r.data.length, r.rate); bufs[k].copyToChannel(r.data, 0); }
+  const b = bufs[k], src = ac.createBufferSource(), g = ac.createGain(), end = at + len;
+  src.buffer = b; src.playbackRate.value = Math.pow(2, (m - k) / 12);
+  src.loop = true; src.loopStart = Math.min(0.35, b.duration * 0.3); src.loopEnd = b.duration - 0.08;   // hold long notes on the steady part
+  const v = vol * 6, A = 0.012, R = Math.min(0.08, len * 0.3);
+  g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + A);
+  g.gain.setValueAtTime(v, Math.max(at + A, end - R)); g.gain.linearRampToValueAtTime(0.0001, end);
+  src.connect(g).connect(ac.destination); src.start(at); src.stop(end + 0.05);
+  return [src];
+}
+// Recorder: walks through every hole, blow then draw. Waits until you hold the right note, then keeps 1.2 s of it.
+let rec = null;
+$('recMine').addEventListener('click', () => {
+  if (!ctx) { $('cand').textContent = 'Tap Start listening first.'; return; }
+  if (rec) return;
+  const order = [];
+  for (const h of TUNINGS[harp.tuning].holes.map((_, i) => i + 1)) for (const tech of ['blow', 'draw']) {
+    const e = harpMap.find(x => x.hole === h && x.tech === tech); if (e) order.push(e);
+  }
+  const sp = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
+  rec = { order, i: 0, sp, mute, ring: [], need: 0, got: 0, stableSince: null };
+  sp.onaudioprocess = ev => { if (rec?.need) { rec.ring.push(new Float32Array(ev.inputBuffer.getChannelData(0))); rec.got += 2048; } };
+  source.connect(sp); sp.connect(mute).connect(ctx.destination);
+  $('recBox').style.display = 'block'; recNext();
+});
+function recNext() {
+  if (!rec) return;
+  if (rec.i >= rec.order.length) return recEnd(true);
+  const e = rec.order[rec.i];
+  rec.ring = []; rec.got = 0; rec.need = 0; rec.stableSince = null;
+  $('recMsg').textContent = `🎙 ${rec.i + 1}/${rec.order.length}: play ${e.hole} ${e.tech} (${tabLabel(e)}) and hold it steady`;
+  $('recSub').textContent = 'A normal, clean single note, not too loud. It records automatically once it hears the right note.';
+}
+function recTick(now) {
+  if (!rec || rec.i >= rec.order.length) return;
+  const e = rec.order[rec.i];
+  if (!rec.need) {
+    if (currentMidi === e.midi) { rec.stableSince ??= now; if (now - rec.stableSince > 250) { rec.need = Math.round(ctx.sampleRate * 1.2); rec.ring = []; rec.got = 0; $('recSub').textContent = '🔴 Recording… keep holding'; } }
+    else rec.stableSince = null;
+    return;
+  }
+  if (currentMidi !== e.midi && currentMidi != null) { rec.need = 0; rec.stableSince = null; $('recSub').textContent = 'The note changed, try again and hold it steady.'; return; }
+  if (rec.got >= rec.need) {
+    const all = new Float32Array(rec.got); let o = 0; for (const c of rec.ring) { all.set(c, o); o += c.length; }
+    const data = all.slice(0, rec.need); let pk = 0; for (const v of data) pk = Math.max(pk, Math.abs(v));
+    if (pk > 0) for (let i = 0; i < data.length; i++) data[i] *= 0.8 / pk;
+    mineSave(e.midi, { rate: ctx.sampleRate, data }).then(mineStatus);
+    synthCtx ??= new AudioContext(); synthCtx.resume();
+    $('recSub').textContent = '✅ Got it!'; rec.need = 0; rec.i++;
+    setTimeout(recNext, 700);
+  }
+}
+$('recSkip').addEventListener('click', () => { if (rec) { rec.i++; recNext(); } });
+$('recStop').addEventListener('click', () => recEnd(false));
+function recEnd(all) {
+  if (!rec) return;
+  try { source.disconnect(rec.sp); rec.sp.disconnect(); } catch {}
+  rec = null;
+  const n = Object.keys(mine).length;
+  $('recMsg').textContent = all ? `🎉 Done: ${n} notes recorded.` : `Saved ${n} notes so far.`;
+  $('recSub').textContent = n ? 'Tick "Use my harp\'s real sound" and tap Hear it first.' : '';
+  if (n) { $('useMine').checked = true; localStorage.setItem('hl.useMine', '1'); }
+  mineStatus();
+  setTimeout(() => { if (!rec) $('recBox').style.display = 'none'; }, 6000);
+}
+(function recLoop(now) { requestAnimationFrame(recLoop); recTick(now); })(performance.now());
+
+/* ---------------------------------------------------------
+   3x2. Bend meter: while you're on a hole that bends, shows how far
+   down you've pulled the note (straight note on the right, each bend
+   step to the left). The target bend (from the song) is marked in yellow.
+   --------------------------------------------------------- */
+function bendMeterUpdate() {
+  const box = $('bendMeter');
+  if (!lastBest || currentPitch == null) { box.style.display = 'none'; return; }
+  const h = lastBest.hole, drawSide = ['draw', 'bend'].includes(lastBest.tech), blowSide = ['blow', 'blowbend'].includes(lastBest.tech);
+  const bt = drawSide ? 'bend' : blowSide ? 'blowbend' : null;
+  const straight = harpMap.find(e => e.hole === h && e.tech === (drawSide ? 'draw' : 'blow'));
+  const bends = bt ? harpMap.filter(e => e.hole === h && e.tech === bt) : [];
+  if (!straight || !bends.length) { box.style.display = 'none'; return; }
+  const maxD = Math.max(...bends.map(e => e.depth)), off = currentPitch - straight.midi;     // semitones (negative = bent)
+  if (off > 0.4 || off < -maxD - 0.6) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const span = maxD + 0.5, X = d => (1 - (d + 0.25) / span) * 100;      // depth (semitones down) -> % from left
+  const it = lane && lane.items[lane.cur], tgt = it ? itemParts(it.id).find(e => e.hole === h && (e.tech === bt || e === straight)) : null;
+  const tgtD = tgt ? straight.midi - tgt.midi : null;
+  let html = '';
+  for (let d = 0; d <= maxD; d++) html += `<div style="position:absolute;left:${X(d)}%;top:0;bottom:0;width:2px;background:${d === tgtD ? '#ffd34d' : '#ffffff40'}"></div>` +
+    `<div style="position:absolute;left:calc(${X(d)}% + 3px);top:3px;font-size:.65rem;color:#fff9">${d === 0 ? (drawSide ? '-' : '') + h : BEND_LABEL[d] || d}</div>`;
+  const cur = Math.max(-0.2, Math.min(maxD + 0.2, -off)), near = Math.abs(cur - Math.round(cur)) < 0.15;
+  html += `<div style="position:absolute;left:calc(${X(cur)}% - 7px);top:2px;width:14px;height:18px;border-radius:5px;background:${near ? 'var(--good)' : 'var(--warn)'};transition:left .05s"></div>`;
+  $('bmBar').innerHTML = html;
+  const cents = Math.round(-off * 100);
+  $('bmLabel').textContent = `Bend meter, hole ${h}: ${cents <= 10 ? 'straight note' : `pulled down ${cents}¢`}` + (tgtD != null ? ` · target: ${tgtD ? BEND_LABEL[tgtD] + ' bend' : 'no bend'}` : '');
+}
+
+/* ---- Teach the app my tone: a short guided run (straight notes and bends) ---- */
+let teach = null;
+$('toneBtn').addEventListener('click', () => {
+  if (!ctx) { $('toneInfo').textContent = 'Tap Start listening first.'; return; }
+  if (teach) return;
+  const pick = (h, t, d = 0) => harpMap.find(e => e.hole === h && e.tech === t && (e.depth || 0) === d);
+  const order = [];
+  for (const h of [4, 3, 2, 1, 6, 5]) { const s = pick(h, 'draw'), b = pick(h, 'bend', 1); if (s) order.push(s); if (b) order.push(b); }
+  for (const h of [4, 5, 6, 3, 7]) { const s = pick(h, 'blow'); if (s) order.push(s); }
+  for (const h of [8, 9, 10]) { const b = pick(h, 'blowbend', 1); if (b) order.push(b); }
+  if (!order.length) { $('toneInfo').textContent = 'This harp layout has nothing to teach here.'; return; }
+  teach = { order, i: 0, since: null, feats: [] };
+  $('toneBox').style.display = 'block'; teachNext();
+});
+function teachNext() {
+  if (!teach) return;
+  if (teach.i >= teach.order.length) return teachEnd();
+  const e = teach.order[teach.i];
+  teach.since = null; teach.feats = [];
+  $('toneMsg').textContent = `🎓 ${teach.i + 1}/${teach.order.length}: play ${tabLabel(e)} (${e.hole} ${TECH_LABEL[e.tech]}${e.depth ? ' ' + BEND_LABEL[e.depth] : ''}) and hold it`;
+  $('toneSub').textContent = e.depth ? 'Bend it until the bend meter says you are there, then hold it.' : 'A normal, clean single note.';
+}
+function teachTick(now) {
+  if (!teach || teach.i >= teach.order.length) return;
+  const e = teach.order[teach.i];
+  if (currentMidi !== e.midi || !tone || now - lastGood > 150) { if (teach.feats.length < 25) { teach.since = null; teach.feats = []; } return; }
+  teach.since ??= now;
+  if (now - teach.since < 250) return;
+  teach.feats.push([...tone]);
+  $('toneSub').textContent = '🔴 Listening… keep holding';
+  if (teach.feats.length >= 40) {
+    const mean = [0, 1, 2].map(i => teach.feats.reduce((a, r) => a + r[i], 0) / teach.feats.length);
+    const c = toneClass(e.tech); toneData[c].push(mean); if (toneData[c].length > 30) toneData[c].shift();
+    localStorage.setItem('hl.tone', JSON.stringify(toneData)); toneFit();
+    $('toneSub').textContent = '✅ Got it!'; teach.i++; teach.feats = []; teach.since = null;
+    const t = teach; setTimeout(() => { if (teach === t) teachNext(); }, 600);
+    teach.i < teach.order.length && (teach.since = Infinity);   // pause until the next prompt shows
+  }
+}
+function teachEnd() {
+  teach = null; toneFit();
+  $('toneMsg').textContent = toneModel ? '🎉 Done. The tone check is now on.' : 'Stopped. Teach at least a few blow and draw notes to turn the tone check on.';
+  $('toneSub').textContent = '';
+  setTimeout(() => { if (!teach) $('toneBox').style.display = 'none'; }, 5000);
+}
+$('toneSkip').addEventListener('click', () => { if (teach) { teach.i++; teachNext(); } });
+$('toneStop').addEventListener('click', teachEnd);
+$('toneClear').addEventListener('click', () => { toneData = { blow: [], draw: [], bend: [] }; localStorage.removeItem('hl.tone'); toneFit(); });
+$('octGuard').checked = localStorage.getItem('hl.octGuard') !== '0';
+$('octGuard').addEventListener('change', e => localStorage.setItem('hl.octGuard', e.target.checked ? '1' : '0'));
+setTimeout(toneFit, 0);
+(function teachLoop(now) { requestAnimationFrame(teachLoop); teachTick(now); })(performance.now());
 
 /* ---------------------------------------------------------
    3u. Per-note stats, heatmap, weak spots, daily streak
