@@ -116,16 +116,28 @@ input[type=range] { width: 100%; }
 .chip.sel { background: var(--accent); color: #06121f; }
 #refLine { font-size: .8rem; color: var(--muted); margin-top: 2px; }
 #laneBox:fullscreen { background:#0b0e12; padding:6px; margin:0 !important; overflow:hidden; }
-#laneBox:fullscreen #staff, #laneBox:fullscreen .legend, #laneBox:fullscreen #laneTop { display:none !important; }
+#laneBox:fullscreen #staff, #laneBox:fullscreen .legend, #laneBox:fullscreen #laneTop, #laneBox:fullscreen .helpBox { display:none !important; }
 #laneBox:fullscreen #fsBar { display:flex !important; }
 #laneBox:fullscreen #laneScore { font-size:.8rem; }
 #partBtns .chip.sel { outline:2px solid #ffd54a; }
+.hub h4 { margin:14px 0 4px; font-size:.95rem; }
+.hub svg { width:100%; max-width:420px; display:block; margin:6px auto; background:#0f1419; border-radius:10px; }
+.hub li { margin:3px 0; font-size:.88rem; }
+.grpsum { font-weight:700; font-size:1.02rem; cursor:pointer; }
+.grpsub { font-weight:400; font-size:.78rem; display:block; margin-top:2px; }
+.grp[open] > .grpsum { margin-bottom:8px; }
+.subpanel { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; }
+.step { margin:8px 0 4px; font-size:.8rem; font-weight:600; letter-spacing:.02em; }
+details.sub { margin-top:10px; }
+details.sub > summary { cursor:pointer; }
+.help dt { font-weight:700; margin-top:6px; }
+.help dd { margin:2px 0 0 0; font-size:.85rem; }
 </style>
 </head>
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v39 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v45 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -155,65 +167,21 @@ input[type=range] { width: 100%; }
   </div>
   <p id="tuneNote" class="muted" style="margin:0 0 8px;font-size:.78rem"></p>
   <div id="harp" aria-label="Harmonica note chart"></div>
+  <div class="legend">
+    <span><i style="background:#1f5fc4"></i>blow</span><span><i style="background:#178a44"></i>draw</span>
+    <span><i style="background:#13808e"></i>blow bend</span><span><i style="background:#b8357a"></i>draw bend</span>
+    <span><i style="border:1.5px dashed #7d62c4"></i>overblow / overdraw</span>
+  </div>
   <div id="cand" class="muted">Play a note to light up its hole.</div>
   <div id="bendMeter" style="display:none;margin:6px 0 2px">
     <div id="bmLabel" class="muted" style="font-size:.8rem;margin-bottom:3px"></div>
     <div id="bmBar" style="position:relative;height:22px;border-radius:8px;background:linear-gradient(90deg,#5b2a4a,#24303d);overflow:hidden"></div>
   </div>
-  <details id="tuneBox" style="margin-top:10px">
-    <summary>🛠 Tuning editor (make your own tuning)</summary>
-    <p class="muted" style="font-size:.8rem;margin:6px 0">Every reed as semitones above the harp's key note (0 = hole 1 blow on a standard harp). The chart, note detection, scales and practice all use whatever you save.</p>
-    <div class="row" style="gap:6px;flex-wrap:wrap">
-      <select id="teFrom" class="chip" style="flex:1;min-width:150px" aria-label="Start from"></select>
-      <button id="teLoad" type="button" class="chip">Start from this</button>
-    </div>
-    <div id="teGrid" style="display:grid;grid-template-columns:34px 1fr 1fr;gap:3px;margin-top:6px;font-size:.8rem"></div>
-    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
-      <button id="teAdd" type="button" class="chip">＋ hole</button><button id="teRem" type="button" class="chip">－ hole</button>
-      <label class="muted" style="font-size:.8rem"><input id="teSlide" type="checkbox"> has a slide (chromatic)</label>
-    </div>
-    <label class="muted" style="font-size:.8rem;display:block;margin-top:4px"><input id="teAuto" type="checkbox" checked> work out bends and overblows from the reed gaps (uncheck to keep the preset's)</label>
-    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
-      <input id="teName" class="chip" style="flex:1;min-width:120px;text-align:left" placeholder="Tuning name">
-      <button id="teSave" type="button" class="chip">💾 Save &amp; use</button><button id="teDel" type="button" class="chip">🗑️</button>
-    </div>
-    <div class="row" style="gap:6px;margin-top:6px">
-      <button id="teExp" type="button" class="chip" style="flex:1">⬇️ Export JSON</button><button id="teImp" type="button" class="chip" style="flex:1">⬆️ Import JSON</button>
-    </div>
-    <input id="teFile" type="file" style="display:none">
-    <p id="teMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
-  </details>
-  <details id="scaleBox" style="margin-top:10px">
-    <summary>🎼 Scales, chords &amp; circle of fifths</summary>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
-      <select id="hiMode" class="chip" aria-label="Highlight"><option value="off">No highlight</option><option value="scale">Highlight a scale</option><option value="chord">Highlight a chord</option></select>
-      <select id="hiScale" class="chip" style="flex:1;min-width:150px" aria-label="Scale"></select>
-      <select id="hiChord" class="chip" aria-label="Chord"></select>
-      <select id="hiRoot" class="chip" aria-label="Root"></select>
-    </div>
-    <div class="row" style="gap:10px;margin-top:6px;flex-wrap:wrap;align-items:center">
-      <label class="muted"><input type="radio" name="hiLab" value="notes" checked> note names</label>
-      <label class="muted"><input type="radio" name="hiLab" value="iv"> intervals</label>
-      <label class="muted" style="flex:1;min-width:150px">Fade other notes <input id="hiFade" type="range" min="0" max="100" value="25" style="width:55%;vertical-align:middle"></label>
-    </div>
-    <div class="muted" style="font-size:.8rem;margin-top:6px">Target notes (yellow dot):</div>
-    <div id="tgtRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px"></div>
-    <p id="hiInfo" class="muted" style="font-size:.8rem;margin:6px 0"></p>
-    <svg id="cof" viewBox="-160 -160 320 320" style="width:100%;max-width:340px;display:block;margin:6px auto"></svg>
-    <div class="muted" style="font-size:.8rem;text-align:center">Outer: keys · middle: minor chords · inner: positions on your harp. Tap to choose.</div>
-    <div id="chordBtns" class="row" style="gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px"></div>
-    <details style="margin-top:8px">
-      <summary>➕ Build your own scale</summary>
-      <div id="csRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px"></div>
-      <div class="row" style="gap:6px;margin-top:6px">
-        <input id="csName" class="chip" style="flex:1;text-align:left" placeholder="Scale name">
-        <button id="csSave" type="button" class="chip">💾 Save</button>
-        <button id="csDel" type="button" class="chip">🗑️</button>
-      </div>
-      <p id="csMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
-    </details>
-  </details>
-  <h3 style="margin:14px 0 6px;font-size:1rem">Practice</h3>
+</div>
+
+<div class="panel" id="practicePanel">
+  <h3 style="margin:0 0 6px;font-size:1.05rem">🎮 Practice</h3>
+  <p class="muted step">1. Pick what to play</p>
   <select id="guideSet" class="chip" style="width:100%" aria-label="What to practice"></select>
   <div id="genRow" class="row" style="margin-top:6px;gap:6px">
     <select id="scaleSel" class="chip" style="flex:1;min-width:0" aria-label="Scale"></select>
@@ -235,6 +203,7 @@ input[type=range] { width: 100%; }
     <div id="trackMsg" class="muted" style="font-size:.78rem;margin-top:4px"></div>
     <label class="muted" style="display:block;font-size:.78rem;margin-top:2px">Recording volume <input id="trackVol" type="range" min="0" max="100" value="80" style="width:45%;vertical-align:middle"></label>
   </div>
+  <p class="muted step">2. Choose how, then start</p>
   <div class="row" style="gap:6px">
     <button id="guideBtn" type="button" class="chip" style="flex:1">🎯 Follow the lights</button>
     <button id="laneBtn" type="button" class="chip" style="flex:1">🎮 Falling notes</button>
@@ -244,11 +213,69 @@ input[type=range] { width: 100%; }
     <option value="arcade">🕹 Arcade: keeps going, score, combo, high score</option>
     <option value="ear">👂 Play by ear: hear a phrase, play it back without tiles</option>
   </select>
-  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Strict: an extra note sounding (e.g. 5 leaking into 4) counts as a miss</label>
+  <button id="hearBtn" type="button" class="chip" style="width:100%;margin-top:6px">▶ Hear it first (the app plays it with the tiles)</button>
+  <div id="laneBox" style="display:none;margin-top:8px">
+    <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap" id="laneTop">
+      <button id="topGo" type="button" class="chip" style="flex:1">⏹ Stop</button>
+      <button id="restartBtn" type="button" class="chip" style="flex:1">↻ Restart</button>
+      <button id="fsBtn" type="button" class="chip" style="flex:1">⛶ Full screen</button>
+      <select id="leadSel" class="chip" aria-label="Get-ready time" style="flex:1"><option value="2.5">Get ready 2 s</option><option value="4">Get ready 4 s</option><option value="6">Get ready 6 s</option><option value="10">Get ready 10 s</option></select>
+    </div>
+    <div id="fsBar" style="display:none;gap:6px;margin-bottom:4px">
+      <button id="fsGo" type="button" class="chip" style="flex:1">⏹ Stop</button>
+      <button id="fsRestart" type="button" class="chip" style="flex:1">↻ Restart</button>
+      <button id="fsExit" type="button" class="chip" style="flex:1">✕ Exit</button>
+    </div>
+    <canvas id="lane" style="width:100%;display:block;border-radius:12px;background:#0b0e12"></canvas>
+    <canvas id="staff" style="width:100%;display:block;border-radius:12px;background:#f4f1e8;margin-top:8px"></canvas>
+    <div class="legend" style="margin:4px 0">
+      <span><i style="background:#2f7df6"></i>blow</span><span><i style="background:#22b45a"></i>draw</span>
+      <span><i style="background:#ec4899"></i>draw bend</span><span><i style="background:#22c3d6"></i>blow bend</span>
+      <span><i style="background:#9b6cf0"></i>overblow/draw</span><span><i style="background:#ef5b5b"></i>missed</span>
+    </div>
+    <div id="laneScore" class="muted"></div>
+    <details class="helpBox" style="margin-top:6px">
+      <summary>❓ What do the words on screen mean?</summary>
+      <dl class="help">
+        <dt>Hold it… 40% / Keep holding</dt><dd>Teaching mode: keep playing the note. It moves on once you've held it long enough (¾ of its length, at most 1.2 s).</dd>
+        <dt>Held the whole note ✓ / Held 60% of the note</dt><dd>How long you kept the note sounding compared with its full length. 100% = you held it right to the end of the tile.</dd>
+        <dt>Perfect / Great / Good timing (+40 ms late, −60 ms early)</dt><dd>Arcade: how close to the line you started the note. Perfect = within 0.07 s, Great = within 0.15 s, Good = later or earlier than that. ms = thousandths of a second.</dd>
+        <dt>Missed: too late</dt><dd>Arcade: the tile passed the line and you didn't play it in time.</dd>
+        <dt>12 in a row · points ×2</dt><dd>Arcade: notes hit without a miss. Every 8 in a row multiplies your points (up to ×4).</dd>
+        <dt>⚡ Instant bend / Slid in</dt><dd>A bend that started already bent, or one that started straight and slid down (slower). Aim for instant.</dd>
+        <dt>"5 also sounded"</dt><dd>A neighbour hole leaked into your note. Teaching just tells you; Arcade removes the Perfect bonus; Strict counts it as a miss.</dd>
+        <dt>Tile colours</dt><dd>blue = blow, green = draw, pink = draw bend, cyan = blow bend, purple = overblow/overdraw, red = missed. The yellow outline is the note to play now.</dd>
+        <dt>The harp under the tiles</dt><dd>yellow = hole to play, green = you're playing the right note, red = you're playing a different note.</dd>
+      </dl>
+    </details>
+  </div>
+  <div id="earBox" style="display:none;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px">
+    <div id="earHead" style="font-weight:700"></div>
+    <div id="earTiles" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;min-height:34px"></div>
+    <div id="earMsg" class="muted" style="font-size:.85rem;min-height:1.2em"></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="earReplay" type="button" class="chip">🔁 Replay</button>
+      <button id="earHint" type="button" class="chip">💡 Hint</button>
+      <button id="earSkip" type="button" class="chip">⏭ Skip</button>
+      <button id="earStop" type="button" class="chip">⏹ Stop</button>
+    </div>
+  </div>
+  <div id="takeBox" style="display:none;margin-top:10px">
+    <div class="row" style="justify-content:space-between"><strong>📈 Your take</strong>
+      <span class="row" style="gap:6px"><button id="takePlay" type="button" class="chip">▶ Listen to my take</button>
+      <button id="takeSave" type="button" class="chip">💾 Save / share audio</button></span></div>
+    <p id="takeInfo" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+    <div style="overflow-x:auto;border-radius:12px;background:#0b0e12"><canvas id="takeChart" style="display:block"></canvas></div>
+    <p class="muted" style="font-size:.72rem;margin:4px 0 0">Bars = what the song wants. Line = what you played (green in tune, orange/red off pitch, grey a different note). Ticks under a bar show when you started the note: left of the bar's start = early, right = late. Thin grey bits = the first moment of each note, while the mic settles (not judged). Double notes: the mic follows the louder of the two.</p>
+  </div>
+  <div id="guide"><div>Play: <span id="guideNow" class="big"></span> <span id="guideNext" class="muted"></span></div>
+    <div id="guideScore" class="muted"></div></div>
   <div id="streakLine" class="muted" style="font-size:.8rem;margin:2px 0"></div>
   <div id="heat" style="display:flex;flex-wrap:wrap;gap:2px;margin:4px 0"></div>
   <button id="weakBtn" type="button" class="chip" style="width:100%;margin-top:4px;display:none">🎯 Practice my weak spot</button>
-  <button id="hearBtn" type="button" class="chip" style="width:100%;margin-top:6px">▶ Hear it first (the app plays it with the tiles)</button>
+  <details class="sub">
+    <summary>⚙️ More practice options <span class="muted">(strict mode, loop &amp; speed trainer, speed, metronome, sound of Hear it first)</span></summary>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Strict: an extra note sounding (e.g. 5 leaking into 4) counts as a miss</label>
   <div class="row" style="gap:6px;margin-top:4px;align-items:center">
     <label class="muted" style="font-size:.8rem"><input id="useMine" type="checkbox"> Use <b>my harp's real sound</b></label>
     <button id="recMine" type="button" class="chip" style="flex:1">🎙 Record my harp</button>
@@ -292,6 +319,155 @@ input[type=range] { width: 100%; }
     <p class="muted" style="font-size:.75rem;margin:4px 0 0">Phones hear your note a little late (often 60–150 ms). If Arcade says you're always late, raise this, or let the tap-along test set it. Use headphones for the metronome so the mic doesn't hear it.</p>
     <button id="tapCal" type="button" class="chip" style="width:100%;margin-top:6px">🥁 Tap-along delay test (play a short note on each click)</button>
     <p id="tapOut" class="muted" style="font-size:.8rem;margin:4px 0 0"></p>
+  </details>
+  </details>
+</div>
+
+<div class="panel group">
+  <details class="grp">
+  <summary class="grpsum"><span>📚 Learn</span> <span class="muted grpsub">(technique hub: single notes &amp; bends · music theory)</span></summary>
+  <details id="techHub">
+    <summary><strong>🎓 Technique hub</strong> <span class="muted">(single notes, bends, instant bends)</span></summary>
+    <div class="hub">
+    <p class="muted" style="font-size:.8rem">Diagrams are side views of your mouth: lips and harp on the left, throat on the right. Pink = tongue.</p>
+
+    <h4>1. A clean single note (pucker)</h4>
+    <svg viewBox="0 0 320 120" role="img" aria-label="Lips around one hole">
+      <rect x="20" y="40" width="280" height="40" rx="8" fill="#c9d1db"/>
+      <rect x="34" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="62" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="90" y="52" width="16" height="16" rx="3" fill="#14181d"/>
+      <rect x="146" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="174" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="202" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="230" y="52" width="16" height="16" rx="3" fill="#14181d"/><rect x="258" y="52" width="16" height="16" rx="3" fill="#14181d"/>
+      <ellipse cx="126" cy="60" rx="26" ry="30" fill="none" stroke="#e8798f" stroke-width="10"/>
+      <rect x="118" y="52" width="16" height="16" rx="3" fill="#ffd54a"/>
+      <text x="126" y="112" fill="#cfd6df" font-size="11" text-anchor="middle">lips cover ONE hole (here hole 4)</text>
+      <text x="126" y="22" fill="#cfd6df" font-size="11" text-anchor="middle">harp deep in the lips, wet inner lip</text>
+    </svg>
+    <ul>
+      <li>Put the harp <b>deep</b> between your lips, touching the wet inner part, not just the outer edge.</li>
+      <li>Lips relaxed, like a soft "oo". Don't pinch: pinched lips choke the tone and make bends harder.</li>
+      <li>Breathe gently from your belly through an open throat (as if yawning). You never need to suck hard.</li>
+      <li>Check with the app: <b>🎮 Falling notes</b> on <i>Clean single notes (no leaking)</i> warns you when a second hole sounds.</li>
+    </ul>
+
+    <h4>2. How a bend works</h4>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <svg viewBox="0 0 200 130" style="flex:1;min-width:150px" role="img" aria-label="Straight note: tongue low">
+      <path d="M30 40 Q100 5 180 45 L180 120 L30 120 Z" fill="#1a2028" stroke="#5a6675"/>
+      <rect x="2" y="52" width="26" height="22" rx="3" fill="#c9d1db"/>
+      <path d="M40 108 Q90 88 150 98 Q172 104 180 118 L40 118 Z" fill="#e8798f"/>
+      <path d="M150 74 L60 74" stroke="#5aa9ff" stroke-width="3" marker-end="url(#arr)"/>
+      <text x="100" y="22" fill="#cfd6df" font-size="10" text-anchor="middle">roof of mouth</text>
+      <text x="100" y="64" fill="#3ecf8e" font-size="11" text-anchor="middle">STRAIGHT: "eee"</text>
+      <text x="110" y="128" fill="#cfd6df" font-size="9" text-anchor="middle">tongue low and flat, big open space</text>
+    </svg>
+    <svg viewBox="0 0 200 130" style="flex:1;min-width:150px" role="img" aria-label="Bend: back of tongue raised to the K spot">
+      <path d="M30 40 Q100 5 180 45 L180 120 L30 120 Z" fill="#1a2028" stroke="#5a6675"/>
+      <rect x="2" y="52" width="26" height="22" rx="3" fill="#c9d1db"/>
+      <path d="M40 112 Q80 104 105 70 Q125 34 150 44 Q172 60 180 118 L40 118 Z" fill="#e8798f"/>
+      <circle cx="128" cy="34" r="6" fill="none" stroke="#ffd54a" stroke-width="2"/>
+      <text x="146" y="24" fill="#ffd54a" font-size="10">K spot</text>
+      <path d="M80 92 L50 80" stroke="#5aa9ff" stroke-width="3" marker-end="url(#arr)"/>
+      <text x="70" y="42" fill="#ec4899" font-size="11" text-anchor="middle">BEND: "koo"</text>
+      <text x="110" y="128" fill="#cfd6df" font-size="9" text-anchor="middle">back of tongue arches up toward the roof</text>
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5aa9ff"/></marker></defs>
+    </svg>
+    </div>
+    <ul>
+      <li>Each hole has two reeds. A bend pulls the higher one down towards the lower one. That's why you <b>draw-bend holes 1–6</b> and <b>blow-bend holes 7–10</b>, and why hole 3 has the most bend steps.</li>
+      <li>You bend by changing the <b>shape of your mouth</b>: the back of the tongue arches up towards the roof (the "K spot", where you say "k"), and the jaw drops a little. Say "eee… kooo" silently while drawing.</li>
+      <li><b>Not</b> by sucking harder. Bend at a normal, gentle breath.</li>
+    </ul>
+
+    <h4>3. Where the K spot is for each hole</h4>
+    <svg viewBox="0 0 320 170" role="img" aria-label="K spot moves further back for lower holes">
+      <path d="M20 70 Q120 0 300 60" fill="none" stroke="#5a6675" stroke-width="3"/>
+      <text x="14" y="92" fill="#cfd6df" font-size="10">lips</text><text x="270" y="86" fill="#cfd6df" font-size="10">throat</text>
+      <g font-size="10" text-anchor="middle">
+        <circle cx="48" cy="52" r="6" fill="#22c3d6"/><text x="44" y="112" fill="#22c3d6">8–10 blow</text><text x="48" y="124" fill="#cfd6df">"tee"/"tss"</text>
+        <circle cx="92" cy="33" r="6" fill="#ec4899"/><text x="92" y="112" fill="#ec4899">6</text><text x="92" y="124" fill="#cfd6df">"kee"</text>
+        <circle cx="140" cy="26" r="6" fill="#ec4899"/><text x="140" y="112" fill="#ec4899">4 · 5</text><text x="140" y="124" fill="#cfd6df">"kuh/koo"</text>
+        <circle cx="188" cy="28" r="6" fill="#ec4899"/><text x="188" y="112" fill="#ec4899">3</text><text x="188" y="124" fill="#cfd6df">"koo"</text>
+        <circle cx="232" cy="36" r="6" fill="#ec4899"/><text x="232" y="112" fill="#ec4899">2</text><text x="232" y="124" fill="#cfd6df">"koh"</text>
+        <circle cx="272" cy="50" r="6" fill="#ec4899"/><text x="272" y="112" fill="#ec4899">1</text><text x="272" y="124" fill="#cfd6df">"kaw"</text><text x="272" y="136" fill="#cfd6df">(yawn)</text>
+      </g>
+      <text x="160" y="152" fill="#cfd6df" font-size="10" text-anchor="middle">lower hole = further back + jaw lower</text><text x="160" y="165" fill="#cfd6df" font-size="10" text-anchor="middle">higher hole = further forward</text>
+    </svg>
+    <ul>
+      <li><b>4 and 6</b> are the easiest to learn first. <b>5</b> only bends a little (a "bluesy" lean).</li>
+      <li><b>1–3</b> need the arch far back and a dropped jaw, like a yawn. Deeper bend steps on hole 3 = the same spot, a bit further back and lower.</li>
+      <li><b>Blow bends (8–10)</b>: the tongue is right behind the teeth, like a hissed "tsss".</li>
+    </ul>
+
+    <h4>4. ⚡ Bend instantly (start the note already bent)</h4>
+    <svg viewBox="0 0 320 110" role="img" aria-label="Slid bend versus instant bend">
+      <text x="80" y="14" fill="#f5b942" font-size="11" text-anchor="middle">❌ slid in (slow)</text>
+      <path d="M20 40 L70 40 Q85 40 95 70 L140 70" fill="none" stroke="#f5b942" stroke-width="4"/>
+      <text x="44" y="34" fill="#cfd6df" font-size="9">-4 first</text><text x="118" y="86" fill="#cfd6df" font-size="9">-4'</text>
+      <text x="240" y="14" fill="#3ecf8e" font-size="11" text-anchor="middle">✅ instant</text>
+      <path d="M180 70 L300 70" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+      <text x="240" y="86" fill="#cfd6df" font-size="9" text-anchor="middle">-4' from the very first moment</text>
+      <text x="160" y="104" fill="#cfd6df" font-size="9" text-anchor="middle">(pitch over time)</text>
+    </svg>
+    <ol>
+      <li><b>Find the shape.</b> Bend -4' the slow way and hold it. Notice exactly where your tongue and jaw are.</li>
+      <li><b>Freeze it.</b> Stop breathing but keep that shape. Breathe in again: the note should start already bent. Repeat 10 times.</li>
+      <li><b>Set it before you breathe.</b> Shape the "koo" <i>silently first</i>, then draw. Starting with a "k" helps: the "k" puts your tongue at the K spot, so "kooo" lands on the bend.</li>
+      <li><b>Small moves only.</b> Going from straight to bent is a tiny lift of the back of the tongue, not a big movement. Practise releasing slowly back to the straight note (the tuner and bend meter show it) to learn where "straight" is, so you can jump between the two.</li>
+      <li><b>Drill it with the app.</b> In Practice choose <i>⚡ Instant bends</i>. In Falling notes, every bend tile says <b>⚡ instant</b> or <b>slid in</b>, and the end report counts them.</li>
+    </ol>
+
+    <h4>5. Common problems</h4>
+    <ul>
+      <li><b>No bend at all:</b> the shape is in the wrong place. Move the arch further back (lower holes) or forward (hole 6). Keep the breath gentle.</li>
+      <li><b>Bend goes too far or sounds choked:</b> the arch is too high or your lips are pinched. Relax the lips and lift the tongue a bit less.</li>
+      <li><b>Neighbour hole sounds:</b> get a clean single note first (section 1).</li>
+      <li><b>Note dies:</b> you're sucking too hard. Less air, more mouth shape.</li>
+      <li>Practise in short sessions; it's normal for hole 2 and 3 bends to take weeks.</li>
+    </ul>
+    <p class="muted" style="font-size:.75rem">Based on: <a href="https://www.dummies.com/article/academics-the-arts/music/instruments/harmonica/how-to-play-your-first-bend-on-the-harmonica-146603" target="_blank" rel="noopener">Harmonica For Dummies (first bend)</a>, <a href="https://www.dummies.com/article/academics-the-arts/music/instruments/harmonica/how-to-bend-draw-notes-down-in-the-harmonicas-middle-register-203416" target="_blank" rel="noopener">bending holes 4–6</a>, <a href="https://bluesharmonica.com/bending_tongue_positions" target="_blank" rel="noopener">BluesHarmonica.com: tongue positions</a>, <a href="https://www.bluesharmonica.com/bending_speed_part_3" target="_blank" rel="noopener">bending speed</a>, <a href="https://en.wikipedia.org/wiki/Harmonica_techniques" target="_blank" rel="noopener">Wikipedia: harmonica techniques</a>.</p>
+    </div>
+  </details>
+  <details id="theory">
+    <summary><strong>📚 Music theory basics</strong> <span class="muted">(for harmonica and music in general)</span></summary>
+    <div id="theoryBody" class="theory"></div>
+  </details>
+  </details>
+</div>
+
+<div class="panel group">
+  <details class="grp">
+  <summary class="grpsum"><span>🎵 Songs, band &amp; recordings</span> <span class="muted grpsub">(your tabs, MIDI/MusicXML import, backing band, recordings, metal mode)</span></summary>
+  <details id="songBox" style="margin-top:10px">
+    <summary>✏️ My songs (type your own tab)</summary>
+    <p class="muted" style="margin:6px 0">One note per word. <b>4</b> or <b>↑4</b> = blow, <b>-4</b> or <b>↓4</b> = draw, add <b>'</b> per half-step bend (<b>-3'</b>, <b>-3''</b>), <b>o</b> = overblow/overdraw (<b>6o</b>). New lines and <b>|</b> are ignored. <b>4/3</b> = chord, a dot after a note holds it 1 beat longer (<b>-4..</b>), <b>#</b> starts a comment.</p>
+    <input id="songName" class="chip" style="width:100%;margin-bottom:6px;text-align:left" placeholder="Song name">
+    <textarea id="songText" rows="5" style="width:100%;background:#0b0e12;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit" placeholder="e.g. -4 -4 -4 -3 -3 2 2 2 4 4"></textarea>
+    <div id="songMsg" class="muted" style="margin:4px 0"></div>
+    <div class="row">
+      <button id="songSave" type="button" class="chip" style="flex:1">💾 Save &amp; practice</button>
+      <button id="songDel" type="button" class="chip">🗑 Delete</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px">
+      <button id="songImport" type="button" class="chip" style="flex:1">📂 Import tab (.txt)</button>
+      <button id="midiImport" type="button" class="chip" style="flex:1">🎹 Import MIDI (.mid)</button>
+    </div>
+    <button id="mxlImport" type="button" class="chip" style="width:100%;margin-top:6px">🎼 Import MusicXML (.musicxml / .xml)</button>
+    <input id="mxlFile" type="file" style="display:none">
+    <input id="songFile" type="file" accept=".txt,text/plain" style="display:none">
+    <input id="midiFile" type="file" style="display:none">
+    <div id="midiPanel" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px">
+      <b id="midiTitle"></b>
+      <label class="muted" style="display:block;margin-top:6px">Instrument / part</label>
+      <select id="midiTrack" class="chip" style="width:100%"></select>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <label class="muted">From <input id="midiFrom" type="number" step="0.5" min="0" class="chip" style="width:72px"> s</label>
+        <label class="muted">to <input id="midiTo" type="number" step="0.5" min="0" class="chip" style="width:72px"> s</label>
+        <label class="muted">Transpose <input id="midiTr" type="number" step="1" min="-24" max="24" value="0" class="chip" style="width:56px"></label>
+      </div>
+      <p id="midiInfo" class="muted" style="font-size:.8rem;margin:6px 0"></p>
+      <p id="midiKeys" class="muted" style="font-size:.8rem;margin:0 0 6px"></p>
+      <button id="midiFit" type="button" class="chip" style="width:100%;margin-bottom:6px">🔑 Transpose to fit my harp</button>
+      <button id="midiSave" type="button" class="chip" style="width:100%">💾 Save as song</button>
+    </div>
   </details>
   <details id="bandBox" style="margin-top:10px">
     <summary>🥁 Backing band (drums, bass, chords)</summary>
@@ -337,84 +513,6 @@ input[type=range] { width: 100%; }
     <input id="bkFile" type="file" style="display:none">
     <p id="bkMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
   </details>
-  <details id="songBox" style="margin-top:10px">
-    <summary>✏️ My songs (type your own tab)</summary>
-    <p class="muted" style="margin:6px 0">One note per word. <b>4</b> or <b>↑4</b> = blow, <b>-4</b> or <b>↓4</b> = draw, add <b>'</b> per half-step bend (<b>-3'</b>, <b>-3''</b>), <b>o</b> = overblow/overdraw (<b>6o</b>). New lines and <b>|</b> are ignored. <b>4/3</b> = chord, a dot after a note holds it 1 beat longer (<b>-4..</b>), <b>#</b> starts a comment.</p>
-    <input id="songName" class="chip" style="width:100%;margin-bottom:6px;text-align:left" placeholder="Song name">
-    <textarea id="songText" rows="5" style="width:100%;background:#0b0e12;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit" placeholder="e.g. -4 -4 -4 -3 -3 2 2 2 4 4"></textarea>
-    <div id="songMsg" class="muted" style="margin:4px 0"></div>
-    <div class="row">
-      <button id="songSave" type="button" class="chip" style="flex:1">💾 Save &amp; practice</button>
-      <button id="songDel" type="button" class="chip">🗑 Delete</button>
-    </div>
-    <div class="row" style="gap:6px;margin-top:6px">
-      <button id="songImport" type="button" class="chip" style="flex:1">📂 Import tab (.txt)</button>
-      <button id="midiImport" type="button" class="chip" style="flex:1">🎹 Import MIDI (.mid)</button>
-    </div>
-    <button id="mxlImport" type="button" class="chip" style="width:100%;margin-top:6px">🎼 Import MusicXML (.musicxml / .xml)</button>
-    <input id="mxlFile" type="file" style="display:none">
-    <input id="songFile" type="file" accept=".txt,text/plain" style="display:none">
-    <input id="midiFile" type="file" style="display:none">
-    <div id="midiPanel" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px">
-      <b id="midiTitle"></b>
-      <label class="muted" style="display:block;margin-top:6px">Instrument / part</label>
-      <select id="midiTrack" class="chip" style="width:100%"></select>
-      <div class="row" style="gap:6px;margin-top:6px">
-        <label class="muted">From <input id="midiFrom" type="number" step="0.5" min="0" class="chip" style="width:72px"> s</label>
-        <label class="muted">to <input id="midiTo" type="number" step="0.5" min="0" class="chip" style="width:72px"> s</label>
-        <label class="muted">Transpose <input id="midiTr" type="number" step="1" min="-24" max="24" value="0" class="chip" style="width:56px"></label>
-      </div>
-      <p id="midiInfo" class="muted" style="font-size:.8rem;margin:6px 0"></p>
-      <p id="midiKeys" class="muted" style="font-size:.8rem;margin:0 0 6px"></p>
-      <button id="midiFit" type="button" class="chip" style="width:100%;margin-bottom:6px">🔑 Transpose to fit my harp</button>
-      <button id="midiSave" type="button" class="chip" style="width:100%">💾 Save as song</button>
-    </div>
-  </details>
-  <div id="laneBox" style="display:none;margin-top:8px">
-    <div class="row" style="gap:6px;margin-bottom:6px" id="laneTop">
-      <button id="fsBtn" type="button" class="chip" style="flex:1">⛶ Full screen</button>
-    </div>
-    <div id="fsBar" style="display:none;gap:6px;margin-bottom:4px">
-      <button id="fsStop" type="button" class="chip" style="flex:1">⏹ Stop</button>
-      <button id="fsExit" type="button" class="chip" style="flex:1">✕ Exit full screen</button>
-    </div>
-    <canvas id="lane" style="width:100%;display:block;border-radius:12px;background:#0b0e12"></canvas>
-    <canvas id="staff" style="width:100%;display:block;border-radius:12px;background:#f4f1e8;margin-top:8px"></canvas>
-    <div class="legend" style="margin:4px 0">
-      <span><i style="background:#2f7df6"></i>blow</span><span><i style="background:#22b45a"></i>draw</span>
-      <span><i style="background:#ec4899"></i>draw bend</span><span><i style="background:#22c3d6"></i>blow bend</span>
-      <span><i style="background:#9b6cf0"></i>overblow/draw</span><span><i style="background:#ef5b5b"></i>missed</span>
-    </div>
-    <div id="laneScore" class="muted"></div>
-  </div>
-  <div id="earBox" style="display:none;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px">
-    <div id="earHead" style="font-weight:700"></div>
-    <div id="earTiles" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;min-height:34px"></div>
-    <div id="earMsg" class="muted" style="font-size:.85rem;min-height:1.2em"></div>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
-      <button id="earReplay" type="button" class="chip">🔁 Replay</button>
-      <button id="earHint" type="button" class="chip">💡 Hint</button>
-      <button id="earSkip" type="button" class="chip">⏭ Skip</button>
-      <button id="earStop" type="button" class="chip">⏹ Stop</button>
-    </div>
-  </div>
-  <div id="takeBox" style="display:none;margin-top:10px">
-    <div class="row" style="justify-content:space-between"><strong>📈 Your take</strong>
-      <button id="takePlay" type="button" class="chip">▶ Listen to my take</button></div>
-    <p id="takeInfo" class="muted" style="font-size:.8rem;margin:4px 0"></p>
-    <div style="overflow-x:auto;border-radius:12px;background:#0b0e12"><canvas id="takeChart" style="display:block"></canvas></div>
-    <p class="muted" style="font-size:.72rem;margin:4px 0 0">Bars = what the song wants. Line = what you played (green in tune, orange/red off pitch, grey a different note). Ticks under a bar show when you started the note: left of the bar's start = early, right = late.</p>
-  </div>
-  <div id="guide"><div>Play: <span id="guideNow" class="big"></span> <span id="guideNext" class="muted"></span></div>
-    <div id="guideScore" class="muted"></div></div>
-  <div class="legend">
-    <span><i style="background:#1f5fc4"></i>blow</span><span><i style="background:#178a44"></i>draw</span>
-    <span><i style="background:#13808e"></i>blow bend</span><span><i style="background:#b8357a"></i>draw bend</span>
-    <span><i style="border:1.5px dashed #7d62c4"></i>overblow / overdraw</span>
-  </div>
-</div>
-
-<div class="panel">
   <details id="metalBox">
     <summary><strong>🤘 Metal mode</strong> <span class="muted">(distortion, amp cabinet, delay, reverb)</span></summary>
     <p class="muted" style="font-size:.8rem;margin:6px 0">Hear your harp through a metal rig. 🎧 <b>Wired headphones only</b>: phone speakers feed back into the mic, and Bluetooth adds a long delay. Web audio on Android lags about 50–150 ms, so you'll hear yourself a little late. A native app could do better later.</p>
@@ -438,22 +536,66 @@ input[type=range] { width: 100%; }
       <p style="margin:6px 0"><b>create a "metal harmonica" project, coming soon</b></p>
     </details>
   </details>
-</div>
-
-<div class="panel">
-  <details id="theory">
-    <summary><strong>📚 Music theory basics</strong> <span class="muted">(for harmonica and music in general)</span></summary>
-    <div id="theoryBody" class="theory"></div>
   </details>
 </div>
 
-<div class="panel">
-  <div class="row" style="justify-content:space-between"><strong>Input level</strong><span id="levelDb" class="muted">— dB</span></div>
-  <div id="levelWrap" style="margin-top:8px"><div id="levelBar"></div><div id="peakMark"></div></div>
-  <div id="clipWarn">⚠️ Too loud, the mic is clipping. Hold the phone 20–40 cm from the harp and play a bit softer.</div>
-</div>
-
-<div class="panel">
+<div class="panel group">
+  <details class="grp">
+  <summary class="grpsum"><span>🧰 Harp setup &amp; tuning</span> <span class="muted grpsub">(scales &amp; circle of fifths, tuning editor, tuning reference, my harp profile)</span></summary>
+  <details id="scaleBox" style="margin-top:10px">
+    <summary>🎼 Scales, chords &amp; circle of fifths</summary>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      <select id="hiMode" class="chip" aria-label="Highlight"><option value="off">No highlight</option><option value="scale">Highlight a scale</option><option value="chord">Highlight a chord</option></select>
+      <select id="hiScale" class="chip" style="flex:1;min-width:150px" aria-label="Scale"></select>
+      <select id="hiChord" class="chip" aria-label="Chord"></select>
+      <select id="hiRoot" class="chip" aria-label="Root"></select>
+    </div>
+    <div class="row" style="gap:10px;margin-top:6px;flex-wrap:wrap;align-items:center">
+      <label class="muted"><input type="radio" name="hiLab" value="notes" checked> note names</label>
+      <label class="muted"><input type="radio" name="hiLab" value="iv"> intervals</label>
+      <label class="muted" style="flex:1;min-width:150px">Fade other notes <input id="hiFade" type="range" min="0" max="100" value="25" style="width:55%;vertical-align:middle"></label>
+    </div>
+    <div class="muted" style="font-size:.8rem;margin-top:6px">Target notes (yellow dot):</div>
+    <div id="tgtRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px"></div>
+    <p id="hiInfo" class="muted" style="font-size:.8rem;margin:6px 0"></p>
+    <svg id="cof" viewBox="-160 -160 320 320" style="width:100%;max-width:340px;display:block;margin:6px auto"></svg>
+    <div class="muted" style="font-size:.8rem;text-align:center">Outer: keys · middle: minor chords · inner: positions on your harp. Tap to choose.</div>
+    <div id="chordBtns" class="row" style="gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px"></div>
+    <details style="margin-top:8px">
+      <summary>➕ Build your own scale</summary>
+      <div id="csRow" class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px"></div>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <input id="csName" class="chip" style="flex:1;text-align:left" placeholder="Scale name">
+        <button id="csSave" type="button" class="chip">💾 Save</button>
+        <button id="csDel" type="button" class="chip">🗑️</button>
+      </div>
+      <p id="csMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+    </details>
+  </details>
+  <details id="tuneBox" style="margin-top:10px">
+    <summary>🛠 Tuning editor (make your own tuning)</summary>
+    <p class="muted" style="font-size:.8rem;margin:6px 0">Every reed as semitones above the harp's key note (0 = hole 1 blow on a standard harp). The chart, note detection, scales and practice all use whatever you save.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <select id="teFrom" class="chip" style="flex:1;min-width:150px" aria-label="Start from"></select>
+      <button id="teLoad" type="button" class="chip">Start from this</button>
+    </div>
+    <div id="teGrid" style="display:grid;grid-template-columns:34px 1fr 1fr;gap:3px;margin-top:6px;font-size:.8rem"></div>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <button id="teAdd" type="button" class="chip">＋ hole</button><button id="teRem" type="button" class="chip">－ hole</button>
+      <label class="muted" style="font-size:.8rem"><input id="teSlide" type="checkbox"> has a slide (chromatic)</label>
+    </div>
+    <label class="muted" style="font-size:.8rem;display:block;margin-top:4px"><input id="teAuto" type="checkbox" checked> work out bends and overblows from the reed gaps (uncheck to keep the preset's)</label>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <input id="teName" class="chip" style="flex:1;min-width:120px;text-align:left" placeholder="Tuning name">
+      <button id="teSave" type="button" class="chip">💾 Save &amp; use</button><button id="teDel" type="button" class="chip">🗑️</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px">
+      <button id="teExp" type="button" class="chip" style="flex:1">⬇️ Export JSON</button><button id="teImp" type="button" class="chip" style="flex:1">⬆️ Import JSON</button>
+    </div>
+    <input id="teFile" type="file" style="display:none">
+    <p id="teMsg" class="muted" style="font-size:.8rem;margin:4px 0"></p>
+  </details>
+<div class="subpanel">
   <strong>Tuning reference</strong>
   <p class="muted" style="margin:6px 0">Most harmonicas are factory-tuned sharp of 440 Hz (often 442–443 Hz), and many use "compromise" tuning where some holes are deliberately a few cents off. Set A4 to match your harp, or let the app measure it.</p>
   <label class="muted">A4 = <b id="a4Val">442.0</b> Hz</label>
@@ -468,8 +610,7 @@ input[type=range] { width: 100%; }
   <label class="muted">Green zone: within ±<b id="tolVal">20</b>¢ (orange up to ±<span id="tol2Val">35</span>¢)</label>
   <input id="tol" type="range" min="3" max="30" step="1" value="20">
 </div>
-
-<div class="panel">
+<div class="subpanel">
   <strong>My harp profile</strong>
   <p class="muted" style="margin:6px 0">Many harps tune some holes a few cents off on purpose, and single reeds drift. Teach the app how <i>your</i> harp sounds, then compare against that instead of textbook pitch. Useful for bending practice: green means "you're hitting this reed's own pitch".</p>
   <div class="row" style="margin-bottom:8px">
@@ -486,8 +627,18 @@ input[type=range] { width: 100%; }
   <p id="learnInfo" class="muted" style="margin:8px 0 4px"></p>
   <div id="profList" class="row" style="gap:6px"></div>
 </div>
+  </details>
+</div>
 
-<div class="panel">
+<div class="panel group">
+  <details class="grp">
+  <summary class="grpsum"><span>🎙 Microphone &amp; detection</span> <span class="muted grpsub">(input level, detection settings, tone teaching, what the browser applied)</span></summary>
+<div class="subpanel">
+  <div class="row" style="justify-content:space-between"><strong>Input level</strong><span id="levelDb" class="muted">— dB</span></div>
+  <div id="levelWrap" style="margin-top:8px"><div id="levelBar"></div><div id="peakMark"></div></div>
+  <div id="clipWarn">⚠️ Too loud, the mic is clipping. Hold the phone 20–40 cm from the harp and play a bit softer.</div>
+</div>
+<div class="subpanel">
   <details>
     <summary>Detection settings</summary>
     <p class="muted">Range follows the harmonica. Phase 1 uses a standard C diatonic (about 250–2100 Hz) with some headroom.</p>
@@ -507,8 +658,7 @@ input[type=range] { width: 100%; }
     <div id="accOut" class="muted" style="font-size:.8rem;margin-top:6px"></div>
   </details>
 </div>
-
-<div class="panel">
+<div class="subpanel">
   <details open>
     <summary>Microphone settings Chrome applied</summary>
     <p class="muted">We ask for all three to be <b>off</b>. Some phones ignore this; red means your phone kept it on.</p>
@@ -517,12 +667,14 @@ input[type=range] { width: 100%; }
     <p id="engineInfo" class="muted"></p>
   </details>
 </div>
+  </details>
+</div>
 
-<p class="muted">Headphones are recommended once playback features arrive, so the speaker doesn't feed back into the mic.</p>
+<p class="muted">Tip: use headphones whenever the app plays sound (Hear it first, your mp3, the backing band), so the mic doesn't mistake it for your playing.</p>
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v39";
+const APP_VER = "v45";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -713,6 +865,7 @@ let lastGood = 0, peakHold = 0, clipUntil = 0;
    Repeated notes like -2 -2 -2 only count when you actually play each one again. */
 let onsetAt = 0, noteChangeAt = 0;
 let glideOnset = -1, glideFirst = 0, bendHint = false;
+let attackMax = null;      // highest pitch since the last attack: did a bend start bent, or slide down into it?
 const rmsHist = [];
 
 /** (Re)size the analysis window for the current harp's lowest note. */
@@ -799,14 +952,26 @@ function loop() {
   if (!ok) return markStale(now, freq, clarity);
   grabSpec();
   if ($('octGuard').checked) freq = octaveGuard(freq);
+  // Spike guard: a big jump (6+ semitones, e.g. one frame an octave up when a reed squeaks
+  // on the attack) must show up in two frames in a row before we believe it.
+  { const fj = 69 + 12 * Math.log2(freq / 440);
+    if (lastFm != null && now - lastGood < 150 && Math.abs(fj - lastFm) >= 6 && !(spikeFm != null && Math.abs(fj - spikeFm) < 1)) { spikeFm = fj; return; }
+    // Attack squeak: right after re-tonguing the same reed, the octave overtone can sound
+    // louder than the note for ~50-100 ms. Exactly an octave above the note just played,
+    // within 130 ms of the attack, and the lower note is still present: wait it out.
+    if (lastFm != null && now - lastGood < 600 && Math.abs(fj - lastFm - 12) < 0.6 && lvl(freq / 2) > lvl(freq) - 30) {
+      if (octStart == null) octStart = now;
+      if (now - octStart < 130) return;
+    } else octStart = null;
+    spikeFm = null; lastFm = fj; }
   toneUpdate(freq, now);
 
   lastGood = now;
   const f = smoothFreq(freq);
   // glide tracking: remember the first pitch after each attack; a drop of 35+ cents within ~150 ms = bend
   const fm = 69 + 12 * Math.log2(freq / 440);
-  if (glideOnset !== onsetAt) { glideOnset = onsetAt; glideFirst = fm; }
-  else if (now - onsetAt < 150) glideFirst = Math.max(glideFirst, fm);
+  if (glideOnset !== onsetAt) { glideOnset = onsetAt; glideFirst = fm; attackMax = fm; }
+  else { attackMax = Math.max(attackMax, fm); if (now - onsetAt < 150) glideFirst = Math.max(glideFirst, fm); }
   bendHint = glideFirst - fm > 0.35 && now - onsetAt < 600;
   const a = analyzeFreq(f);
   if (calib) calib.push(a.cents);
@@ -1309,6 +1474,14 @@ function harpShow(midi) {
    blow bends, overblows, leaps and 2nd-position blues. Tab syntax as in My songs.
    On other tunings, notes that don't exist are skipped automatically. */
 const EXERCISES = {
+  instant4:  { name: '⚡ Instant bends: 4 draw', level: 2, tip: 'Shape a silent "koo" BEFORE you breathe in, then draw: every -4\' must start already bent. Bend tiles say ⚡ instant or slid in.',
+               tab: "-4'.. -4'.. -4'.. -4'.. -4 -4'.. -4 -4'.. -4 -4'.." },
+  instant6:  { name: '⚡ Instant bends: 6 and 4', level: 2, tip: 'Hole 6: the K spot is further forward ("kee"). Hole 4: middle ("koo"). Land each one bent.',
+               tab: "-6'.. -6'.. -6 -6'.. -4'.. -4'.. -6'.. -4'.. -6 -6'.. -4 -4'.." },
+  instant23: { name: '⚡ Instant bends: holes 3, 2, 1', level: 3, tip: 'Further back and jaw lower, like a yawn ("koo", "koh", "kaw"). Start each bent.',
+               tab: "-3'.. -3'.. -3''.. -3''.. -2'.. -2'.. -2''.. -2''.. -1'.. -1'.." },
+  lazybends: { name: '⚡ Lazy Part 2 opening (bend, release)', level: 2, tip: 'The -4\' must be instant each time, then release to -4 and hold.',
+               tab: "-4' -4.. -4' -4.. -4' -4.. -4' -4.." },
   singles:   { name: 'Single notes: blow & draw 1–10', level: 1, tip: 'Clean single notes first. Lips relaxed, tongue low, open throat.',
                tab: '1 -1 2 -2 3 -3 4 -4 5 -5 6 -6 7 -7 8 -8 9 -9 10 -10' },
   isolate:   { name: 'Clean single notes (no leaking)', level: 1, tip: 'Hold each note and keep the neighbour holes silent. The app warns you when a second hole sounds.',
@@ -1583,7 +1756,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -1637,8 +1810,9 @@ requestAnimationFrame(guideTick);
    you play the note; untick it to play in time at the chosen BPM.
    --------------------------------------------------------- */
 let currentMidi = null, currentPitch = null;
+let lastFm = null, spikeFm = null, octStart = null;   // spike guard state
 let lane = null;   // { items:[{id, t, beats, state}], cur, songT, lastFrame, hits, misses, holdSince, mode, score, combo, ... }
-let LANE_H = 420; const HARP_H = 64, LEAD = 2.5;   // px, px, seconds before first note
+let LANE_H = 420; const HARP_H = 64; let LEAD = +(localStorage.getItem('hl.lead') || 4);   // seconds to get ready before the first note
 // Distinct at a glance: blow = blue, draw = green, draw bend = pink, blow bend = cyan, over = purple.
 const TILE_COL = { blow: '#2f7df6', draw: '#22b45a', bend: '#ec4899', blowbend: '#22c3d6', overblow: '#9b6cf0', overdraw: '#9b6cf0', slideblow: '#7aa7ff', slidedraw: '#6fd39a' };
 const tabLabel = e => (e.tech.startsWith('slide') ? '<' : '') + (e.tech === 'blow' || e.tech === 'blowbend' || e.tech === 'overblow' || e.tech === 'slideblow' ? '' : '-') + e.hole +
@@ -1674,10 +1848,12 @@ function relayTimes() {        // note times in seconds: from the MIDI timing, o
     it.t = t; it.len = it.beats * spb; t += it.len;
   }
 }
+let lastLaneDemo = false;
 function startLane(demo = false) {
   if (!ctx && !demo) { $('cand').textContent = 'Tap Start listening first.'; return; }
   if (guide) stopGuide();
-  if (lane) stopLane();
+  if (lane) stopLane(null, true);
+  lastLaneDemo = demo;
   const { ids, beats, label, times, sections } = practiceItems();
   let items = ids.map((id, i) => ({ id, beats: beats[i], state: 0, held: 0,
     srcT: times ? times[i].t : null, srcLen: times ? times[i].len : null }));
@@ -1708,21 +1884,39 @@ function startLane(demo = false) {
   if (lane.track) { lane.demoT0 = null; trackStart(); }
   if (demo && !lane.track) scheduleDemo(); else if (!demo) startRecording();
   $('hearBtn').textContent = demo ? '⏹ Stop' : '▶ Hear it first (the app plays it with the tiles)';
-  $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes';
+  $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes'; $('fsGo').textContent = $('topGo').textContent = '⏹ Stop';
+  if (!isFs()) setTimeout(() => $('laneBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);   // tiles in view, controls on top
   sizeLane();
   const dpr = devicePixelRatio || 1, st = $('staff');
   st.width = st.clientWidth * dpr; st.height = STAFF_H * dpr; st.style.height = STAFF_H + 'px';
   st.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   lastHarpMidi = null;
 }
-function stopLane(msg) {
+function stopLane(msg, keepBox) {
   if (lane?.mode === 'demo') stopDemo();
   trackEl.pause();
   const L = lane;
   lane = null; $('laneBtn').textContent = '🎮 Falling notes';
   $('hearBtn').textContent = '▶ Hear it first (the app plays it with the tiles)';
+  $('fsGo').textContent = $('topGo').textContent = '▶ Start';
   if (L && L.mode !== 'demo') finishTake(L);
-  if (msg) $('laneScore').innerHTML = msg; else $('laneBox').style.display = 'none';
+  if (keepBox) return;
+  if (msg || isFs()) { $('laneScore').innerHTML = msg || 'Stopped.'; if (L) drawEndCard(L, msg); }
+  else $('laneBox').style.display = 'none';
+}
+const isFs = () => document.fullscreenElement === $('laneBox') || document.webkitFullscreenElement === $('laneBox');
+/** After a run ends, replace the last frame (tiles frozen mid-glow) with a clean summary. */
+function drawEndCard(L, msg) {
+  const c = $('lane'), g = c.getContext('2d'), W = c.clientWidth, H = LANE_H;
+  g.clearRect(0, 0, W, H); g.fillStyle = '#0b0e12'; g.fillRect(0, 0, W, H);
+  const n = L.items.length, done = L.cur >= n, pct = Math.round(L.hits / n * 100);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 26px system-ui';
+  g.fillText(L.mode === 'demo' ? '🔊 Done' : done ? '🎉 Finished' : '⏹ Stopped', W / 2, H * 0.36);
+  g.font = '600 16px system-ui'; g.fillStyle = '#cfd6df';
+  if (L.mode !== 'demo') g.fillText(`${L.hits}/${n} notes (${pct}%)` + (L.mode === 'arcade' ? ` · score ${L.score}` : ''), W / 2, H * 0.36 + 32);
+  if (L.bendInstant || L.bendSlid) g.fillText(`bends: ${L.bendInstant || 0} ⚡ instant, ${L.bendSlid || 0} slid in`, W / 2, H * 0.36 + 56);
+  g.fillStyle = '#ffd54a'; g.font = '700 15px system-ui';
+  g.fillText('Tap ↻ Restart to go again', W / 2, H * 0.36 + 88);
 }
 $('laneBtn').addEventListener('click', () => {
   if (ear) { stopEar(); return; }
@@ -1754,7 +1948,22 @@ function laneTick(now) {
     const ok = wait
       ? reach <= win                                             // Learn: tile must be at (or near) the line
       : attackT >= it.t - win && attackT <= it.t + Math.max(win, it.len * 0.6);
-    if (playing && fresh && ok && now - attack >= 60) {          // hit!
+    // Teaching mode: a note only passes once you've held it long enough. Short notes (under 0.3 s, e.g. a trill)
+    // pass on the attack; gaps under 0.2 s (pitch dropouts) don't stop the hold.
+    const holdNeed = x => x.len < 0.3 ? 0 : Math.min(1.2, x.len * 0.75);
+    let doHit = false;
+    if (wait && lane.pendingHold === it) {
+      if (playing) it.lastOn = now;
+      if (playing || now - it.lastOn < 200) it.holdGot += dt;
+      const pct = Math.min(100, Math.round(it.holdGot / it.holdNeed * 100));
+      if (!lane.flash || lane.flash.hold || now - lane.flash.t > 700) lane.flash = { text: playing ? `Hold it… ${pct}%` : `Keep holding: ${pct}% done`, col: playing ? '#3ecf8e' : '#f5b942', t: now, hold: true };
+      if (it.holdGot >= it.holdNeed) { lane.pendingHold = null; doHit = true; }
+    } else if (playing && fresh && ok && now - attack >= 60) {
+      if (wait && holdNeed(it) > 0) { lane.pendingHold = it; it.holdNeed = holdNeed(it); it.holdGot = 0; it.lastOn = now; it.attackAt = attack; }
+      else doHit = true;
+      bendFeedback(it, attack, now);
+    }
+    if (doHit) {                                                  // hit!
       it.state = 1; it.hitAt = now; it.hitSongT = lane.songT; lane.hits++; lane.cur++; it.xN = 0; it.xF = 0;
       lane.lastHitAt = now; lane.lastHitMidi = currentMidi; lane.lastHitSet = new Set(itemParts(it.id).map(e => e.midi));
       lane.bursts.push({ parts: itemParts(it.id), t: now });
@@ -1762,7 +1971,7 @@ function laneTick(now) {
       if (!wait) { grade(attackT - it.t, win); it.grade = lane.lastGrade; it.mult = lane.lastMult; }
     } else if (!wait && lane.songT - lat > it.t + Math.max(win, it.len * 0.6)) {   // too late
       it.state = 2; lane.misses++; lane.cur++; lane.combo = 0;
-      lane.flash = { text: 'MISS', col: '#ef5b5b', t: now };
+      lane.flash = { text: 'Missed: too late', col: '#ef5b5b', t: now };
     }
   }
   // Whole-note holding: a hit tile stays lit only while you keep playing it, all the way to its end.
@@ -1779,7 +1988,7 @@ function laneTick(now) {
       h.done = true; h.holding = false;
       const pct = Math.min(1, h.held / Math.max(0.05, h.len - Math.max(0, h.hitSongT - h.t)));
       h.holdPct = pct; lane.holdSum += pct; lane.holdN++;
-      if (h.len >= 0.4 && (!lane.flash || now - lane.flash.t > 400)) lane.flash = { text: `hold ${Math.round(pct * 100)}%`, col: pct > 0.8 ? '#3ecf8e' : '#f5b942', t: now };
+      if (h.len >= 0.4 && (!lane.flash || now - lane.flash.t > 400)) lane.flash = { text: pct >= 0.95 ? 'Held the whole note ✓' : `Held ${Math.round(pct * 100)}% of the note`, col: pct > 0.8 ? '#3ecf8e' : '#f5b942', t: now };
     }
   }
   // Extra-note check: for 350 ms after a hit, look for a neighbour hole sounding at the same time.
@@ -1791,12 +2000,28 @@ function laneTick(now) {
   // Advance song time (in wait mode, stop at the line until the note is played).
   const next = lane.items[lane.cur];
   lane.songT += dt;
-  if (wait && next && lane.songT > next.t) lane.songT = next.t;   // Learn: the next tile waits at the line
+  if (wait && next) {                                              // Learn: the next tile waits at the line,
+    const cap = next.t + (lane.pendingHold === next ? next.holdGot : 0);   // and only slides on while you hold it
+    if (lane.songT > cap) lane.songT = cap;
+  }
   drawLane(); drawStaff();
-  if (!next) finishLane();
+  const lastIt = lane.items[lane.items.length - 1];
+  if (!next && lane.songT > lastIt.t + lastIt.len + 0.15) finishLane();
+  else if (!next) $('laneScore').textContent = `${lane.cur}/${lane.items.length} · last note: keep holding…`;
   else $('laneScore').textContent = `${lane.cur}/${lane.items.length} · hits ${lane.hits}${wait ? '' : ' · missed ' + lane.misses}`;
 }
 
+/** Did a bend start bent, or slide down into it? Counted once per tile. */
+function bendFeedback(it, attack, now) {
+  if (it.bendChecked) return;
+  const bp = itemParts(it.id).find(e => e.tech === 'bend' || e.tech === 'blowbend');
+  if (!bp) return;
+  it.bendChecked = true;
+  const slid = attackMax != null && attackMax - bp.midi > 0.55;
+  if (slid) lane.bendSlid = (lane.bendSlid || 0) + 1; else lane.bendInstant = (lane.bendInstant || 0) + 1;
+  lane.flash = slid ? { text: `slid in (${now - attack | 0} ms) · start it bent`, col: '#f5b942', t: now }
+                    : { text: '⚡ instant bend', col: '#3ecf8e', t: now };
+}
 /** Is a neighbouring hole sounding along with the target? Looks for its fundamental in the spectrum
  *  (ignoring frequencies that are just overtones of the notes you should be playing). Returns its tab label or null. */
 let specBuf = null;
@@ -1831,11 +2056,11 @@ function finishExtra(h, idx) {
       h.state = 0; h.extraDone = false; lane.hits--; lane.cur = idx; lane.lastHitAt = now;
       for (let k = idx + 1; k < lane.items.length; k++) if (lane.items[k].state === 1) { lane.items[k].state = 0; lane.hits--; }
     } else { h.state = 2; lane.hits--; lane.misses++; lane.combo = 0; }
-    lane.flash = { text: `✗ ${h.xName} also sounded`, col: '#ef5b5b', t: now };
+    lane.flash = { text: `✗ ${h.xName} also sounded (Strict: counts as a miss)`, col: '#ef5b5b', t: now };
   } else if (lane.mode === 'arcade') {
     if (h.grade === 'PERFECT') { lane.score -= 30 * h.mult; lane.perfect--; lane.great++; }
     lane.combo = Math.max(0, lane.combo - 4);
-    lane.flash = { text: `extra note (${h.xName}): −bonus`, col: '#f5b942', t: now };
+    lane.flash = { text: `${h.xName} also sounded: Perfect bonus lost`, col: '#f5b942', t: now };
   } else {
     lane.flash = { text: `${h.xName} was also sounding, try to isolate the ${want}`, col: '#f5b942', t: now };
     lane.flash.long = true;
@@ -1850,24 +2075,26 @@ function grade(err, win) {
   lane.score += pts * mult;
   lane[txt.toLowerCase()]++; lane.lastGrade = txt; lane.lastMult = mult;
   const ms = Math.round(err * 1000);
-  lane.flash = { text: `${txt}${a > 0.03 ? (ms > 0 ? ` +${ms}ms late` : ` ${ms}ms early`) : ''}`, col, t: performance.now() };
+  const word = { PERFECT: 'Perfect timing', GREAT: 'Great timing', GOOD: 'Good timing' }[txt];
+  lane.flash = { text: `${word}${a > 0.03 ? (ms > 0 ? ` (${ms} ms late)` : ` (${-ms} ms early)`) : ''}`, col, t: performance.now() };
 }
 function finishLane() {
   const L = lane, n = L.items.length, pct = Math.round(L.hits / n * 100);
   const secs = Math.round((performance.now() - L.startWall) / 1000);
   for (let i = 0; i < n; i++) if (L.items[i].state === 1 && !L.items[i].extraDone) finishExtra(L.items[i], i);
   let msg = `<b>🎉 Finished</b> in ${fmtTime(secs)}: ${L.hits}/${n} notes (${pct}%)${L.misses ? `, ${L.misses} missed` : ''}` +
-    (L.holdN ? `, notes held ${Math.round(L.holdSum / L.holdN * 100)}% of their length on average.` : '.');
+    (L.holdN ? `. You held notes for ${Math.round(L.holdSum / L.holdN * 100)}% of their length on average (100% = every note to the end of its tile).` : '.');
   // which notes went wrong (by tab), and extra notes
   const missed = {};
   for (const it of L.items) if (it.state !== 1) { const k = itemParts(it.id).map(tabLabel).join('/'); missed[k] = (missed[k] || 0) + 1; }
   const mk = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (mk.length) msg += `<br>Missed most: ${mk.map(([k, c]) => `<b>${k}</b>×${c}`).join(', ')}.`;
-  if (L.extras) msg += ` ${L.extras} note(s) had a neighbour hole leaking in.`;
+  if (L.extras) msg += ` ${L.extras} note(s) had a neighbour hole sounding too (not a clean single note).`;
+  if (L.bendInstant || L.bendSlid) msg += `<br>Bends: <b>${L.bendInstant || 0}</b> ⚡ instant, ${L.bendSlid || 0} slid in.`;
   recordStats(L); recordPractice(secs); recordHistory(L, secs, pct);
   if (L.mode === 'arcade') {
     const key = `${L.label}|${harp.key}|${harp.tuning}`, prevBest = best[key] || 0;
-    msg += `<br>Score <b>${L.score}</b> · max combo ${L.maxCombo} · ${L.perfect} perfect, ${L.great} great, ${L.good} good.`;
+    msg += `<br>Score <b>${L.score}</b> · longest run without a miss: ${L.maxCombo} · timing: ${L.perfect} perfect, ${L.great} great, ${L.good} good.`;
     if (L.score > prevBest) { best[key] = L.score; try { localStorage.setItem('hl.best', JSON.stringify(best)); } catch {} msg += ` <b style="color:var(--good)">🏆 New high score!</b>`; }
     else msg += ` High score: ${prevBest}.`;
   }
@@ -1959,10 +2186,10 @@ function drawLane() {
   if (lane.mode === 'arcade') {
     g.textAlign = 'right'; g.font = '800 15px system-ui'; g.fillStyle = '#fff';
     g.fillText(`${lane.score}`, W - pad - 2, 17);
-    if (lane.combo > 1) { g.font = '700 12px system-ui'; g.fillStyle = '#ffd54a'; g.fillText(`combo ${lane.combo} ×${Math.min(4, 1 + Math.floor(lane.combo / 8))}`, W - pad - 2, 40); }
+    if (lane.combo > 1) { g.font = '700 12px system-ui'; g.fillStyle = '#ffd54a'; g.fillText(`${lane.combo} in a row · points ×${Math.min(4, 1 + Math.floor(lane.combo / 8))}`, W - pad - 2, 40); }
   }
   if (lane.looping) { g.textAlign = 'center'; g.font = '700 12px system-ui'; g.fillStyle = '#ffd54a'; g.fillText(`🔁 ${Math.round(lane.speedF * 100)}%`, W / 2, 16); }
-  if (lane.songT < LEAD && lane.mode !== 'learn' && lane.mode !== 'demo') {          // count-in
+  if (lane.songT < LEAD && lane.mode !== 'demo') {          // get-ready countdown
     g.textAlign = 'center'; g.font = '800 48px system-ui'; g.fillStyle = 'rgba(255,255,255,.85)';
     g.fillText(Math.ceil(LEAD - lane.songT), W / 2, hitY / 2);
   }
@@ -2516,7 +2743,14 @@ $('fsBtn').addEventListener('click', async () => {
   catch { $('laneScore').textContent = 'Full screen is not allowed here.'; }
 });
 $('fsExit').addEventListener('click', () => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
-$('fsStop').addEventListener('click', () => { if (lane) stopLane('Stopped.'); (document.exitFullscreen || document.webkitExitFullscreen).call(document); });
+// Stop/Start and Restart keep you in full screen.
+$('fsGo').addEventListener('click', () => { if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else startLane(lastLaneDemo); });
+const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(lane ? lane.mode === 'demo' : lastLaneDemo); };
+$('fsRestart').addEventListener('click', restart);
+$('topGo').addEventListener('click', () => $('fsGo').click());
+$('leadSel').value = String(LEAD); if (!$('leadSel').value) $('leadSel').value = '4';
+$('leadSel').addEventListener('change', e => { LEAD = +e.target.value; localStorage.setItem('hl.lead', e.target.value); });
+$('restartBtn').addEventListener('click', restart);
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(sizeLane, 50));
 addEventListener('resize', () => { if (lane) sizeLane(); });
 
@@ -2572,15 +2806,17 @@ function drawTake(cursorT) {
     }
   }
   // your pitch line, coloured by how close it is to the nearest target note
-  let prev = null;
+  let prev = null, lastA = -9;
   for (const p of T.trace) {
+    if (p.a) lastA = p.w;
     if (p.p == null) { prev = null; continue; }
+    const transient = p.w - lastA < 0.08;     // first 80 ms of a note: the mic is still settling, don't judge it
     const now = items.find(it => p.t >= it.t - 0.15 && p.t <= it.t + it.len + 0.1);
     const tgt = now ? itemParts(now.id).map(e => e.midi).sort((a, b) => Math.abs(a - p.p) - Math.abs(b - p.p))[0] : Math.round(p.p);
     const cents = Math.abs(p.p - tgt) * 100;
     if (prev) {
-      g.strokeStyle = cents > 60 ? '#6b7480' : cents <= settings.tol ? '#3ecf8e' : cents <= settings.tol + 15 ? '#f5b942' : '#ef5b5b';   // grey = a different note
-      g.lineWidth = 2; g.beginPath(); g.moveTo(x(prev.t), y(prev.p)); g.lineTo(x(p.t), y(p.p)); g.stroke();
+      g.strokeStyle = transient || cents > 60 ? '#6b7480' : cents <= settings.tol ? '#3ecf8e' : cents <= settings.tol + 15 ? '#f5b942' : '#ef5b5b';   // grey = a different note
+      g.lineWidth = transient ? 1 : 2; g.beginPath(); g.moveTo(x(prev.t), y(prev.p)); g.lineTo(x(p.t), y(p.p)); g.stroke();
     }
     prev = p;
   }
@@ -2604,8 +2840,28 @@ function drawTake(cursorT) {
     `Timing (${errs.length} notes): on average <b>${Math.abs(avg).toFixed(0)} ms ${avg > 0 ? 'late' : 'early'}</b>, spread ±${spread.toFixed(0)} ms. `) +
     (worst.length ? `Pitch to work on: ${worst.map(([k, v]) => `<b>${k}</b> ${v > 0 ? '+' : ''}${v.toFixed(0)}¢`).join(', ')}.` : 'Pitch: every held note within ±10¢ on average. 👌') +
     (T.mode !== 'learn' && Math.abs(avg) > 60 && spread < 60 ? ` <i>Always late by the same amount? Raise "input delay compensation" by about ${Math.round(avg / 10) * 10} ms.</i>` : '');
-  $('takePlay').style.display = T.url ? '' : 'none';
+  $('takePlay').style.display = $('takeSave').style.display = T.url ? '' : 'none';
 }
+// Save or share the take as a WAV file (works everywhere), so it can be sent for checking or kept.
+$('takeSave').addEventListener('click', async () => {
+  if (!lastTake?.url) return;
+  const btn = $('takeSave'); btn.textContent = '⏳ Preparing…';
+  try {
+    const raw = await (await fetch(lastTake.url)).arrayBuffer();
+    const ac = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+    const buf = await ac.decodeAudioData(raw);
+    const ch = buf.getChannelData(0), pcm = new Int16Array(ch.length);
+    for (let i = 0; i < ch.length; i++) pcm[i] = Math.max(-1, Math.min(1, ch[i])) * 32767;
+    const name = `harp-take-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.wav`;
+    const file = new File([wavBlob(pcm, buf.sampleRate)], name, { type: 'audio/wav' });
+    let shared = false;
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My harmonica take' }); shared = true; } catch {} }
+    if (!shared) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    try { await recSave(Float32Array.from(ch), buf.sampleRate, 'Take ' + new Date().toLocaleString()); } catch {}
+    btn.textContent = '✅ Saved (also in Recordings)';
+  } catch (e) { btn.textContent = '⚠️ Could not save'; }
+  setTimeout(() => { btn.textContent = '💾 Save / share audio'; }, 3000);
+});
 $('takePlay').addEventListener('click', () => {
   if (!lastTake?.url) return;
   if (takeAudio && !takeAudio.paused) { takeAudio.pause(); $('takePlay').textContent = '▶ Listen to my take'; return; }
@@ -3561,7 +3817,7 @@ function weakSpot() {
 }
 $('weakBtn').addEventListener('click', () => {
   const w = weakSpot(); if (!w) return;
-  $('loopOn').checked = true; $('loopBox').open = true; updateLoopRange();
+  $('loopOn').checked = true; $('loopBox').open = true; $('loopBox').closest('details.sub').open = true; updateLoopRange();
   $('loopFrom').value = w.a; $('loopTo').value = w.b; $('loopTo').dataset.auto = '0';
   trainer.speed = +$('loopStart').value; trainer.fails = 0; showLoopLabels(); updateLoopStatus();
   if ($('laneMode').value === 'ear') $('laneMode').value = 'arcade';
