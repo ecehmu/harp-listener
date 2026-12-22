@@ -115,12 +115,17 @@ input[type=range] { width: 100%; }
 .pchip { font-size: .75rem; padding: 3px 7px; border-radius: 8px; background: #24303d; }
 .chip.sel { background: var(--accent); color: #06121f; }
 #refLine { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+#laneBox:fullscreen { background:#0b0e12; padding:6px; margin:0 !important; overflow:hidden; }
+#laneBox:fullscreen #staff, #laneBox:fullscreen .legend, #laneBox:fullscreen #laneTop { display:none !important; }
+#laneBox:fullscreen #fsBar { display:flex !important; }
+#laneBox:fullscreen #laneScore { font-size:.8rem; }
+#partBtns .chip.sel { outline:2px solid #ffd54a; }
 </style>
 </head>
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v38 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v39 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -216,6 +221,20 @@ input[type=range] { width: 100%; }
     <label class="muted"><input id="genOB" type="checkbox"> overblows</label>
   </div>
   <p id="practiceInfo" class="muted" style="margin:6px 0;font-size:.8rem"></p>
+  <div id="partRow" style="display:none;margin:4px 0 6px">
+    <div id="partBtns" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+    <label class="muted" style="font-size:.8rem"><input id="partRepeat" type="checkbox"> 🔁 Repeat the chosen part</label>
+  </div>
+  <div id="trackRow" style="margin:4px 0 6px;border:1px solid var(--line);border-radius:12px;padding:8px">
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+      <label class="muted" style="font-size:.85rem;flex:1"><input id="trackOn" type="checkbox"> 🎵 Play along with the recording</label>
+      <button id="trackLoad" type="button" class="chip">📂 Load mp3</button>
+      <button id="trackDel" type="button" class="chip" title="Forget this song's recording">🗑</button>
+      <input id="trackFile" type="file" style="display:none">
+    </div>
+    <div id="trackMsg" class="muted" style="font-size:.78rem;margin-top:4px"></div>
+    <label class="muted" style="display:block;font-size:.78rem;margin-top:2px">Recording volume <input id="trackVol" type="range" min="0" max="100" value="80" style="width:45%;vertical-align:middle"></label>
+  </div>
   <div class="row" style="gap:6px">
     <button id="guideBtn" type="button" class="chip" style="flex:1">🎯 Follow the lights</button>
     <button id="laneBtn" type="button" class="chip" style="flex:1">🎮 Falling notes</button>
@@ -352,6 +371,13 @@ input[type=range] { width: 100%; }
     </div>
   </details>
   <div id="laneBox" style="display:none;margin-top:8px">
+    <div class="row" style="gap:6px;margin-bottom:6px" id="laneTop">
+      <button id="fsBtn" type="button" class="chip" style="flex:1">⛶ Full screen</button>
+    </div>
+    <div id="fsBar" style="display:none;gap:6px;margin-bottom:4px">
+      <button id="fsStop" type="button" class="chip" style="flex:1">⏹ Stop</button>
+      <button id="fsExit" type="button" class="chip" style="flex:1">✕ Exit full screen</button>
+    </div>
     <canvas id="lane" style="width:100%;display:block;border-radius:12px;background:#0b0e12"></canvas>
     <canvas id="staff" style="width:100%;display:block;border-radius:12px;background:#f4f1e8;margin-top:8px"></canvas>
     <div class="legend" style="margin:4px 0">
@@ -496,7 +522,7 @@ input[type=range] { width: 100%; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v38";
+const APP_VER = "v39";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -1426,6 +1452,7 @@ function updatePracticeInfo() {
     html = `${LEVEL[ex.level]} · ${ex.tip}`;
   }
   $('practiceInfo').innerHTML = html;
+  if (window.partsReady) setTimeout(showParts, 0);
 }
 function fillPracticeSelect(sel) {
   const box = $('guideSet'), keep = sel || box.value || localStorage.getItem('hl.practice') || 'ex:singles';
@@ -1464,8 +1491,20 @@ function parseNote(t) {
  * Returns { ids: ['4-draw-0', '4-blow-0/3-blow-0', ...], beats: [1, 3, ...], bad: [...] }.
  */
 function parseTab(text) {
-  const ids = [], beats = [], bad = [], at = [];
-  for (let raw of text.replace(/#.*$/gm, ' ').replace(/[|,;]/g, ' ').split(/\s+/).filter(Boolean)) {
+  const ids = [], beats = [], bad = [], at = [], sections = [];
+  // A comment line right before notes ("# Part 2", "# Chorus") names a section: shown as part buttons.
+  let pending = null;
+  const tokens = [];
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (t.startsWith('#')) { pending = t.replace(/^#+\s*/, '').replace(/\s*\(.*$/, '').slice(0, 24) || null; continue; }
+    const words = t.replace(/#.*$/, ' ').replace(/[|,;]/g, ' ').split(/\s+/).filter(Boolean);
+    if (!words.length) continue;
+    if (pending) { tokens.push({ sec: pending }); pending = null; }
+    tokens.push(...words);
+  }
+  for (let raw of tokens) {
+    if (typeof raw === 'object') { sections.push({ name: raw.sec, start: ids.length }); continue; }
     // optional timing: "-4'@12.35" = starts 12.35 s into the recording the tab was timed to
     const tm = raw.match(/@(\d+(?:\.\d+)?)$/); if (tm) raw = raw.slice(0, tm.index);
     const dots = (raw.match(/\.+$/) || [''])[0].length;
@@ -1476,9 +1515,9 @@ function parseTab(text) {
   // Timed tab: every note has @time. Length = until the next note (at most 1.5 s).
   if (ids.length && at.every(t => t != null)) {
     const times = at.map((t, i) => ({ t, len: i + 1 < at.length ? Math.max(0.08, Math.min(1.5, at[i + 1] - t - 0.02)) : 0.5 }));
-    return { ids, beats, bad, times, timed: true };
+    return { ids, beats, bad, times, timed: true, sections };
   }
-  return { ids, beats, bad };
+  return { ids, beats, bad, sections };
 }
 /** Chart entries of one practice item (1 for a note, 2+ for a chord). */
 const itemParts = it => String(it).split('/').map(id => entryById(id)).filter(Boolean);
@@ -1544,7 +1583,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -1599,7 +1638,7 @@ requestAnimationFrame(guideTick);
    --------------------------------------------------------- */
 let currentMidi = null, currentPitch = null;
 let lane = null;   // { items:[{id, t, beats, state}], cur, songT, lastFrame, hits, misses, holdSince, mode, score, combo, ... }
-const LANE_H = 420, HARP_H = 64, LEAD = 2.5;   // px, px, seconds before first note
+let LANE_H = 420; const HARP_H = 64, LEAD = 2.5;   // px, px, seconds before first note
 // Distinct at a glance: blow = blue, draw = green, draw bend = pink, blow bend = cyan, over = purple.
 const TILE_COL = { blow: '#2f7df6', draw: '#22b45a', bend: '#ec4899', blowbend: '#22c3d6', overblow: '#9b6cf0', overdraw: '#9b6cf0', slideblow: '#7aa7ff', slidedraw: '#6fd39a' };
 const tabLabel = e => (e.tech.startsWith('slide') ? '<' : '') + (e.tech === 'blow' || e.tech === 'blowbend' || e.tech === 'overblow' || e.tech === 'slideblow' ? '' : '-') + e.hole +
@@ -1626,7 +1665,7 @@ function relayTimes() {        // note times in seconds: from the MIDI timing, o
   let shift = 0, prevEnd = null;
   for (const it of lane.items) {
     if (it.srcT == null) continue;
-    if (prevEnd != null && it.srcT - prevEnd > REST_MAX) shift += it.srcT - prevEnd - REST_MAX;
+    if (!lane.track && prevEnd != null && it.srcT - prevEnd > REST_MAX) shift += it.srcT - prevEnd - REST_MAX;
     it.t = LEAD + (it.srcT - t0 - shift) / sp;
     prevEnd = Math.max(prevEnd ?? 0, it.srcT + it.srcLen);
   }
@@ -1639,9 +1678,12 @@ function startLane(demo = false) {
   if (!ctx && !demo) { $('cand').textContent = 'Tap Start listening first.'; return; }
   if (guide) stopGuide();
   if (lane) stopLane();
-  const { ids, beats, label, times } = practiceItems();
+  const { ids, beats, label, times, sections } = practiceItems();
   let items = ids.map((id, i) => ({ id, beats: beats[i], state: 0, held: 0,
-    srcT: times ? times[i].t : null, srcLen: times ? times[i].len : null })).filter(it => itemParts(it.id).length);
+    srcT: times ? times[i].t : null, srcLen: times ? times[i].len : null }));
+  const part = partRange(sections, ids.length);
+  if (part && !$('loopOn').checked) items = items.slice(part[0], part[1]);
+  items = items.filter(it => itemParts(it.id).length);
   if (!items.length) { $('cand').textContent = 'Nothing playable on this harp for that choice.'; return; }
   const looping = $('loopOn').checked;
   if (looping) {
@@ -1652,7 +1694,8 @@ function startLane(demo = false) {
   lane = { items, cur: 0, songT: 0, lastFrame: performance.now(), startWall: performance.now(), hits: 0, misses: 0, holdSince: null,
            mode, label, score: 0, combo: 0, maxCombo: 0, flash: null, perfect: 0, great: 0, good: 0,
            lastHitAt: 0, lastHitMidi: null, bursts: [], holdSum: 0, holdN: 0,
-           speedF: looping ? trainer.speed / 100 : 1, looping, trace: [] };
+           speedF: looping ? trainer.speed / 100 : 1, looping, trace: [], part: !!part };
+  lane.track = trackReady() && items[0].srcT != null;     // play the real recording along with the tiles
   metroResync(LEAD);
   if (mode === 'arcade' && !metro.on && ctx) {           // count-in: 3 clicks before the first note
     const spb = Math.max(0.4, 60 / bpm), t0 = ctx.currentTime + LEAD;
@@ -1662,19 +1705,19 @@ function startLane(demo = false) {
   // Fall speed: fast enough that even short notes make readable tiles (about 40 px for a typical note).
   const lens = lane.items.map(it => it.len).sort((a, b) => a - b), typical = lens[lens.length >> 1] || 0.5;
   lane.pps = Math.max(140, Math.min(320, 42 / typical));
-  if (demo) scheduleDemo(); else startRecording();
+  if (lane.track) { lane.demoT0 = null; trackStart(); }
+  if (demo && !lane.track) scheduleDemo(); else if (!demo) startRecording();
   $('hearBtn').textContent = demo ? '⏹ Stop' : '▶ Hear it first (the app plays it with the tiles)';
   $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes';
-  const c = $('lane'), dpr = devicePixelRatio || 1;
-  c.width = c.clientWidth * dpr; c.height = LANE_H * dpr; c.style.height = LANE_H + 'px';
-  c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
-  const st = $('staff');
+  sizeLane();
+  const dpr = devicePixelRatio || 1, st = $('staff');
   st.width = st.clientWidth * dpr; st.height = STAFF_H * dpr; st.style.height = STAFF_H + 'px';
   st.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   lastHarpMidi = null;
 }
 function stopLane(msg) {
   if (lane?.mode === 'demo') stopDemo();
+  trackEl.pause();
   const L = lane;
   lane = null; $('laneBtn').textContent = '🎮 Falling notes';
   $('hearBtn').textContent = '▶ Hear it first (the app plays it with the tiles)';
@@ -1692,6 +1735,7 @@ function laneTick(now) {
   if (!lane) return;
   const dt = Math.min(0.1, (now - lane.lastFrame) / 1000); lane.lastFrame = now;
   if (lane.mode === 'demo') return demoTick(now, dt);
+  trackSync();
   // record what you play for the take chart
   lane.trace.push({ t: lane.songT, w: (now - lane.startWall) / 1000, p: currentPitch, a: Math.max(onsetAt, noteChangeAt) > now - 20 });
   const wait = lane.mode === 'learn', it = lane.items[lane.cur];
@@ -1722,7 +1766,7 @@ function laneTick(now) {
     }
   }
   // Whole-note holding: a hit tile stays lit only while you keep playing it, all the way to its end.
-  for (let i = Math.max(0, lane.cur - 12); i < lane.cur; i++) {
+  for (let i = Math.max(0, lane.cur - 60); i < lane.cur; i++) {
     const h = lane.items[i];
     if (h.state !== 1 || h.done) continue;
     const end = h.t + h.len;
@@ -1843,6 +1887,7 @@ function finishLane() {
     return;
   }
   if (L.looping) { stopLane(msg); setTimeout(() => { if (!lane && $('loopOn').checked) startLane(); }, 2000); return; }
+  if (L.part && $('partRepeat').checked) { stopLane(msg + ' 🔁 Again in a moment…'); setTimeout(() => { if (!lane && $('partRepeat').checked) startLane(); }, 2000); return; }
   stopLane(msg + ' Tap Falling notes to go again.');
 }
 function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
@@ -1850,7 +1895,7 @@ function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 function drawLane() {
   const c = $('lane'), g = c.getContext('2d');
   const W = c.clientWidth, H = LANE_H, nH = TUNINGS[harp.tuning].holes.length;
-  const pad = 8, colW = (W - pad * 2) / nH, hitY = H - HARP_H - 14, pps = lane.pps || 140;   // pixels per second of fall
+  const pad = 8, colW = (W - pad * 2) / nH, hitY = H - HARP_H - 14, pps = (lane.pps || 140) * Math.max(1, LANE_H / 420);   // full screen: bigger tiles   // pixels per second of fall
   g.clearRect(0, 0, W, H);
   // column guides
   for (let h = 0; h < nH; h++) { g.fillStyle = h % 2 ? '#10151b' : '#0d1116'; g.fillRect(pad + h * colW, 0, colW, hitY); }
@@ -1859,8 +1904,11 @@ function drawLane() {
   const cur = lane.items[lane.cur], curParts = cur ? itemParts(cur.id) : [];
   // tiles (clipped so played tiles vanish into the harp instead of covering it)
   g.save(); g.beginPath(); g.rect(0, 0, W, hitY + 3); g.clip();
-  for (let i = Math.max(0, lane.cur - 6); i < lane.items.length; i++) {
+  // Start from the oldest tile that is still on screen (long held notes and fast runs like trills
+  // can leave many tiles behind the current one); a fixed "last 6 tiles" made them vanish early.
+  for (let i = Math.max(0, lane.cur - 200); i < lane.items.length; i++) {
     const it = lane.items[i];
+    if (i < lane.cur && it.t + Math.max(it.len, 0.2) < lane.songT - 1) continue;   // long gone below the line
     const yBottom = hitY - (it.t - lane.songT) * pps;
     if (yBottom < -10) break;
     const hgt = Math.max(22, it.len * pps - 6);
@@ -2346,8 +2394,11 @@ function demoSchedule() {
 }
 function stopDemo() { for (const v of demoVoices) for (const o of v.nodes) { try { o.stop(); } catch {} } demoVoices = []; }
 function demoTick(now, dt) {
-  lane.songT = synthCtx ? synthCtx.currentTime - lane.demoT0 : lane.songT + dt;   // follow the audio clock
-  if (synthCtx) demoSchedule();
+  if (lane.track) { lane.songT += dt; trackSync(); }
+  else {
+    lane.songT = synthCtx ? synthCtx.currentTime - lane.demoT0 : lane.songT + dt;   // follow the audio clock
+    if (synthCtx) demoSchedule();
+  }
   while (lane.items[lane.cur] && lane.songT >= lane.items[lane.cur].t) {
     const it = lane.items[lane.cur]; it.state = 1; it.hitSongT = it.t; it.done = false; lane.cur++;
     lane.bursts.push({ parts: itemParts(it.id), t: now });
@@ -2359,6 +2410,115 @@ function demoTick(now, dt) {
   if (lane.songT > last.t + last.len + 0.5) stopLane('🔊 That\'s how it goes. Now tap 🎮 Falling notes and play it yourself.');
 }
 $('hearBtn').addEventListener('click', () => { if (lane?.mode === 'demo') stopLane(); else startLane(true); });
+
+/* ---------------------------------------------------------
+   3s0. Play along with the real recording, part buttons, full screen
+   - Load the mp3 a timed tab was made from (it stays on the phone, in
+     IndexedDB, one per song). The tiles fall in time with it; Song
+     speed slows it down without changing the pitch. Use headphones so
+     the mic doesn't hear the recording as your playing.
+   - "# Part 2" style comment lines in a tab become buttons: tap one to
+     play just that part (optionally on repeat).
+   - Full screen: only the falling notes, with bigger tiles.
+   --------------------------------------------------------- */
+const trackEl = new Audio(); trackEl.preload = 'auto';
+try { trackEl.preservesPitch = true; trackEl.mozPreservesPitch = true; trackEl.webkitPreservesPitch = true; } catch {}
+let trackFor = null, trackUrl = null;
+const songKey = () => { const v = $('guideSet').value; return v.startsWith('song:') ? v : null; };
+async function tracksDb(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('tracks', mode); const r = fn(tx.objectStore('tracks')); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); }); }
+async function trackLoadFor(key) {
+  trackFor = key; if (trackUrl) { URL.revokeObjectURL(trackUrl); trackUrl = null; } trackEl.removeAttribute('src');
+  let rec = null; if (key) try { rec = await tracksDb('readonly', st => st.get(key)); } catch {}
+  if (trackFor !== key) return;
+  if (rec?.blob) { trackUrl = URL.createObjectURL(rec.blob); trackEl.src = trackUrl; trackEl.load(); }
+  trackShow(rec);
+}
+function trackShow(rec) {
+  const key = songKey(), timed = key && (() => { const r = practiceItems(); return !!r.times || r.kind === 'midi' || !!r.dur; })();
+  $('trackRow').style.display = key ? 'block' : 'none';
+  $('trackDel').style.display = rec ? '' : 'none';
+  $('trackOn').disabled = !rec;
+  if (!rec) $('trackOn').checked = false; else $('trackOn').checked = localStorage.getItem('hl.trackOn') !== '0';
+  $('trackMsg').textContent = !key ? '' : rec
+    ? `Recording: ${rec.name} (${(rec.blob.size / 1048576).toFixed(1)} MB). ${timed ? 'The tiles follow its timing. Use headphones.' : 'This song has no timing (@seconds), so it can\'t follow the recording.'}`
+    : 'Load the recording this song is timed to (for Lazy: your mp3). It stays on your phone.';
+}
+const trackReady = () => $('trackOn').checked && !!trackEl.src && trackFor === songKey();
+$('trackLoad').addEventListener('click', () => $('trackFile').click());
+$('trackFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; const key = songKey();
+  if (!f || !key) return;
+  if (!f.size) { $('trackMsg').textContent = 'The phone handed over an empty file (0 bytes). Pick it again via ☰ > your phone\'s name > Download.'; return; }
+  const rec = { name: f.name, blob: new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mpeg' }) };
+  try { await tracksDb('readwrite', st => st.put(rec, key)); } catch (err) { $('trackMsg').textContent = 'Could not save it: ' + err.message; return; }
+  localStorage.setItem('hl.trackOn', '1'); await trackLoadFor(key);
+});
+$('trackDel').addEventListener('click', async () => { const key = songKey(); if (!key) return; try { await tracksDb('readwrite', st => st.delete(key)); } catch {} trackLoadFor(key); });
+$('trackOn').addEventListener('change', e => localStorage.setItem('hl.trackOn', e.target.checked ? '1' : '0'));
+$('trackVol').value = localStorage.getItem('hl.trackVol') ?? 80; trackEl.volume = $('trackVol').value / 100;
+$('trackVol').addEventListener('input', e => { trackEl.volume = e.target.value / 100; localStorage.setItem('hl.trackVol', e.target.value); });
+/** Recording time that matches the lane's song time (the inverse of relayTimes, without rest cuts). */
+function trackTime() {
+  const it0 = lane.items[0], sp = songSpeed / 100 * (lane.speedF || 1);
+  return it0.srcT + (lane.songT - it0.t) * sp;
+}
+function trackStart() {
+  const sp = songSpeed / 100 * (lane.speedF || 1);
+  trackEl.playbackRate = sp; lane.trackPrevT = -1;
+  trackSync(true);
+}
+/** Keep the recording in step with the tiles: pause while Teaching mode waits, re-seek if it drifts. */
+function trackSync(force) {
+  if (!lane || !lane.track) return;
+  const want = trackTime(), moving = lane.songT !== lane.trackPrevT; lane.trackPrevT = lane.songT;
+  if (want < 0 || (!moving && !force) || lane.songT > lane.items[lane.items.length - 1].t + lane.items[lane.items.length - 1].len + 0.3) {
+    if (!trackEl.paused) trackEl.pause(); return;
+  }
+  if (force || Math.abs(trackEl.currentTime - want) > 0.15) { try { trackEl.currentTime = want; } catch {} }
+  if (trackEl.paused) trackEl.play().catch(() => {});
+}
+
+/* ---- Part buttons ---- */
+let partSel = null;                       // { label, i } chosen part of the current song
+function partRange(sections, n) {
+  if (!partSel || partSel.label !== $('guideSet').value || !sections || !sections[partSel.i]) return null;
+  return [sections[partSel.i].start, sections[partSel.i + 1]?.start ?? n];
+}
+function showParts() {
+  const v = $('guideSet').value, r = v.startsWith('song:') ? practiceItems() : null, secs = r?.sections || [];
+  $('partRow').style.display = secs.length >= 2 ? 'block' : 'none';
+  if (partSel && partSel.label !== v) partSel = null;
+  $('partBtns').innerHTML = `<button type="button" class="chip${partSel ? '' : ' sel'}" data-i="-1">All</button>` +
+    secs.map((s, i) => `<button type="button" class="chip${partSel?.i === i ? ' sel' : ''}" data-i="${i}">${s.name.replace(/</g, '&lt;')}</button>`).join('');
+  trackLoadFor(songKey());
+}
+$('partBtns').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i; partSel = i < 0 ? null : { label: $('guideSet').value, i };
+  if ($('loopOn').checked && partSel) { $('loopOn').checked = false; updateLoopStatus(); }
+  showParts();
+  if (lane) startLane(lane.mode === 'demo');
+});
+window.partsReady = true;
+setTimeout(showParts, 0);
+
+/* ---- Full screen ---- */
+function sizeLane() {
+  const fs = document.fullscreenElement === $('laneBox') || document.webkitFullscreenElement === $('laneBox');
+  LANE_H = fs ? Math.max(300, innerHeight - 70) : 420;
+  const c = $('lane'), dpr = devicePixelRatio || 1;
+  c.style.height = LANE_H + 'px'; c.width = c.clientWidth * dpr; c.height = LANE_H * dpr;
+  c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+$('fsBtn').addEventListener('click', async () => {
+  const el = $('laneBox');
+  try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); }
+  catch { $('laneScore').textContent = 'Full screen is not allowed here.'; }
+});
+$('fsExit').addEventListener('click', () => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
+$('fsStop').addEventListener('click', () => { if (lane) stopLane('Stopped.'); (document.exitFullscreen || document.webkitExitFullscreen).call(document); });
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(sizeLane, 50));
+addEventListener('resize', () => { if (lane) sizeLane(); });
 
 /* ---------------------------------------------------------
    3s. Record your take + drift chart
@@ -3177,8 +3337,8 @@ $('bkFile').addEventListener('change', async e => {
 let mine = {};                                   // midi -> { rate, data: Float32Array }
 const mineBufs = new WeakMap();                  // AudioContext -> { midi: AudioBuffer }
 function idb() {
-  return new Promise((res, rej) => { const r = indexedDB.open('harp-listener', 2);
-    r.onupgradeneeded = () => { for (const n of ['samples', 'recs']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
+  return new Promise((res, rej) => { const r = indexedDB.open('harp-listener', 3);
+    r.onupgradeneeded = () => { for (const n of ['samples', 'recs', 'tracks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 }
 async function mineLoad() {
