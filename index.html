@@ -120,7 +120,7 @@ input[type=range] { width: 100%; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v37 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v38 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -496,7 +496,7 @@ input[type=range] { width: 100%; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v37";
+const APP_VER = "v38";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -3226,6 +3226,8 @@ $('recMine').addEventListener('click', () => {
   for (const h of TUNINGS[harp.tuning].holes.map((_, i) => i + 1)) for (const tech of ['blow', 'draw']) {
     const e = harpMap.find(x => x.hole === h && x.tech === tech); if (e) order.push(e);
   }
+  // Then the bends songs use most (each one sounds different from a straight reed). Skip any you can't do yet.
+  for (const e of harpMap) if ((e.tech === 'bend' || e.tech === 'blowbend') && !order.some(o => o.midi === e.midi)) order.push(e);
   const sp = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
   rec = { order, i: 0, sp, mute, ring: [], need: 0, got: 0, stableSince: null };
   sp.onaudioprocess = ev => { if (rec?.need) { rec.ring.push(new Float32Array(ev.inputBuffer.getChannelData(0))); rec.got += 2048; } };
@@ -3237,7 +3239,7 @@ function recNext() {
   if (rec.i >= rec.order.length) return recEnd(true);
   const e = rec.order[rec.i];
   rec.ring = []; rec.got = 0; rec.need = 0; rec.stableSince = null;
-  $('recMsg').textContent = `🎙 ${rec.i + 1}/${rec.order.length}: play ${e.hole} ${e.tech} (${tabLabel(e)}) and hold it steady`;
+  $('recMsg').textContent = `🎙 ${rec.i + 1}/${rec.order.length}: play ${e.hole} ${TECH_LABEL[e.tech]}${e.depth ? ' ' + BEND_LABEL[e.depth] : ''} (${tabLabel(e)}) and hold it steady`;
   $('recSub').textContent = 'A normal, clean single note, not too loud. It records automatically once it hears the right note.';
 }
 function recTick(now) {
