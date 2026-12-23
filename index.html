@@ -137,7 +137,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v45 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v46 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -674,7 +674,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v45";
+const APP_VER = "v46";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -1793,7 +1793,7 @@ function stopGuide() { guide = null; guideShow(); $('guideBtn').textContent = '�
 $('guideBtn').addEventListener('click', () => {
   if (guide) return stopGuide();
   if (lane) stopLane();
-  if (!ctx) { $('cand').textContent = 'Tap Start listening first.'; return; }
+  if (!ctx) { micThen(() => $('guideBtn').click()); return; }
   const seq = practiceItems().ids.filter(it => itemParts(it).length);
   if (!seq || !seq.length) { $('cand').textContent = 'That song has no playable notes.'; return; }
   guide = { seq, i: 0, since: null, start: performance.now() };
@@ -1839,7 +1839,13 @@ function relayTimes() {        // note times in seconds: from the MIDI timing, o
   let shift = 0, prevEnd = null;
   for (const it of lane.items) {
     if (it.srcT == null) continue;
-    if (!lane.track && prevEnd != null && it.srcT - prevEnd > REST_MAX) shift += it.srcT - prevEnd - REST_MAX;
+    if (prevEnd != null) {
+      const gap = it.srcT - prevEnd;
+      // Without the recording: cut every long rest to 1.2 s. With it: only skip big gaps
+      // (a sung verse with no harp) down to 3 s; the recording jumps along (see trackTime).
+      if (!lane.track && gap > REST_MAX) shift += gap - REST_MAX;
+      else if (lane.track && gap > TRACK_GAP_MAX) shift += gap - TRACK_GAP_MAX;
+    }
     it.t = LEAD + (it.srcT - t0 - shift) / sp;
     prevEnd = Math.max(prevEnd ?? 0, it.srcT + it.srcLen);
   }
@@ -1849,8 +1855,18 @@ function relayTimes() {        // note times in seconds: from the MIDI timing, o
   }
 }
 let lastLaneDemo = false;
+/** Falling notes needs the mic: start it for the user, then carry on (used to need Start listening first). */
+function micThen(fn) {
+  $('cand').textContent = 'Starting the microphone…';
+  if (!micThen.busy) { micThen.busy = true; $('startBtn').click(); }
+  const t0 = performance.now();
+  const w = setInterval(() => {
+    if (ctx) { clearInterval(w); micThen.busy = false; fn(); }
+    else if (performance.now() - t0 > 10000) { clearInterval(w); micThen.busy = false; $('cand').textContent = 'The microphone did not start. Tap Start listening at the top.'; }
+  }, 100);
+}
 function startLane(demo = false) {
-  if (!ctx && !demo) { $('cand').textContent = 'Tap Start listening first.'; return; }
+  if (!ctx && !demo) { micThen(() => startLane(demo)); return; }
   if (guide) stopGuide();
   if (lane) stopLane(null, true);
   lastLaneDemo = demo;
@@ -2685,9 +2701,15 @@ $('trackOn').addEventListener('change', e => localStorage.setItem('hl.trackOn', 
 $('trackVol').value = localStorage.getItem('hl.trackVol') ?? 80; trackEl.volume = $('trackVol').value / 100;
 $('trackVol').addEventListener('input', e => { trackEl.volume = e.target.value / 100; localStorage.setItem('hl.trackVol', e.target.value); });
 /** Recording time that matches the lane's song time (the inverse of relayTimes, without rest cuts). */
+const TRACK_GAP_MAX = 3;   // seconds: longest silent stretch kept when playing along with the recording
 function trackTime() {
-  const it0 = lane.items[0], sp = songSpeed / 100 * (lane.speedF || 1);
-  return it0.srcT + (lane.songT - it0.t) * sp;
+  const sp = songSpeed / 100 * (lane.speedF || 1), T = lane.songT;
+  // Map from the last note that has started; near a skipped gap, map from the next note instead,
+  // so the recording jumps over the skipped part and gives a short lead-in to the next note.
+  let ref = lane.items[0], nxt = null;
+  for (const it of lane.items) { if (it.t <= T) ref = it; else { nxt = it; break; } }
+  if (nxt && nxt.t - T < 2.5 && (nxt.srcT - ref.srcT) - (nxt.t - ref.t) * sp > 1) ref = nxt;
+  return ref.srcT + (T - ref.t) * sp;
 }
 function trackStart() {
   const sp = songSpeed / 100 * (lane.speedF || 1);
@@ -2744,8 +2766,8 @@ $('fsBtn').addEventListener('click', async () => {
 });
 $('fsExit').addEventListener('click', () => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
 // Stop/Start and Restart keep you in full screen.
-$('fsGo').addEventListener('click', () => { if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else startLane(lastLaneDemo); });
-const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(lane ? lane.mode === 'demo' : lastLaneDemo); };
+$('fsGo').addEventListener('click', () => { if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else if ($('laneMode').value === 'ear') startEar(); else startLane(false); });   // Start = you play (Hear it first has its own button)
+const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(!!lane && lane.mode === 'demo'); };   // restarts a running demo; otherwise you play
 $('fsRestart').addEventListener('click', restart);
 $('topGo').addEventListener('click', () => $('fsGo').click());
 $('leadSel').value = String(LEAD); if (!$('leadSel').value) $('leadSel').value = '4';
@@ -3848,7 +3870,7 @@ showStreak(); setTimeout(showHeat, 0);
 let ear = null;
 const EAR_LENS = [2, 3, 4, 6, 8, 12];
 function startEar() {
-  if (!ctx) { $('cand').textContent = 'Tap Start listening first.'; return; }
+  if (!ctx) { micThen(startEar); return; }
   if (guide) stopGuide();
   const { ids, beats, label, times } = practiceItems();
   const items = ids.map((id, i) => ({ id, beats: beats[i], t: times ? times[i].t : null, len: times ? times[i].len : null })).filter(it => itemParts(it.id).length);
