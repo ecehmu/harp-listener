@@ -144,7 +144,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v48 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v50 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -688,7 +688,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v48";
+const APP_VER = "v50";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -1970,7 +1970,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -2170,13 +2170,45 @@ function laneTick(now) {
   const win = Math.min(0.3, 30 / bpm);           // timing window (s)
   const lat = latencyMs / 1000;
   if (it) {
-    const playing = currentMidi != null && itemParts(it.id).some(e => e.midi === currentMidi);
+    // Bend tiles also accept a bend that is not quite deep enough yet (within 0.6 semitone):
+    // otherwise an under-bent -4' reads as -4 and the tile is never picked up.
+    const tparts = itemParts(it.id);
+    let single = currentMidi != null && tparts.some(e => e.midi === currentMidi ||
+      (currentPitch != null && /bend/i.test(e.tech) && Math.abs(currentPitch - e.midi) < 0.6));
+    // Double notes (like 4/3): every hole must be sounding, not just the louder one.
+    lane.chordHeard = null; lane.chordAll = false;
+    let playing = single;
+    // Two holes at once often give NO clear pitch at all (two equal notes confuse the pitch tracker).
+    // Then look straight at the spectrum: are all the tile's notes there, about equally loud?
+    if (!single && tparts.length > 1 && analyser && currentMidi == null) {
+      const n = analyser.frequencyBinCount;
+      if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
+      analyser.getFloatFrequencyData(specBuf);
+      const hz = ctx.sampleRate / analyser.fftSize;
+      const lv = tparts.map(e => { const b = Math.round(midiToFreq(e.midi) / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; });
+      const mx = Math.max(...lv);
+      if (mx > -60 && lv.every(v => v > mx - 12)) { playing = true; lane.chordAll = true; lane.chordHeard = new Set(tparts.map(e => e.hole)); }
+    }
+    if (single && tparts.length > 1) {
+      const heard = chordHoles(tparts, currentMidi);
+      lane.chordHeard = heard;
+      if (heard.size < new Set(tparts.map(e => e.hole)).size) {
+        playing = false;
+        it.chordMiss = (it.chordMiss || 0) + 1;
+        if (it.chordMiss > 8 && (!lane.flash || now - lane.flash.t > 900)) {
+          const miss = tparts.filter(e => !heard.has(e.hole)).map(tabLabel).join(' + ');
+          lane.flash = { text: `Play both holes: ${miss} is missing`, col: '#f5b942', t: now };
+        }
+      } else it.chordMiss = 0;
+    }
     // When did you START this note? Normally the last loudness attack or note change. But when the note you
     // are on belonged to the tile you just hit (a repeat like -2 -2, or a chord like -2/-1 where the pitch
     // flickers between its two notes), a pitch change is not a new note: only a real re-attack counts.
     const fromLast = lane.lastHitSet?.has(currentMidi);
     const attack = fromLast ? onsetAt : Math.max(onsetAt, noteChangeAt);
-    const fresh = attack > lane.lastHitAt + 40;
+    // A different note than the last tile counts as fresh even if you moved to it a moment before
+    // that tile finished (you were early): only a repeat of the same note needs a new attack.
+    const fresh = attack > lane.lastHitAt + 40 || (!fromLast && attack > (lane.lastHitAttack ?? -1e9) + 40);
     const attackT = lane.songT - (now - attack) / 1000 - lat;   // song time when you started it
     const reach = it.t - lane.songT;                             // seconds until the tile reaches the line
     const ok = wait
@@ -2191,7 +2223,10 @@ function laneTick(now) {
       if (playing || now - it.lastOn < 200) it.holdGot += dt;
       const pct = Math.min(100, Math.round(it.holdGot / it.holdNeed * 100));
       if (!lane.flash || lane.flash.hold || now - lane.flash.t > 700) lane.flash = { text: playing ? `Hold it… ${pct}%` : `Keep holding: ${pct}% done`, col: playing ? '#3ecf8e' : '#f5b942', t: now, hold: true };
-      if (it.holdGot >= it.holdNeed) { lane.pendingHold = null; doHit = true; }
+      // Moved on to the NEXT tile's note after holding at least half: count this one, don't get stuck.
+      const nx = lane.items[lane.cur + 1];
+      const movedOn = !playing && it.holdGot >= it.holdNeed * 0.5 && nx && currentMidi != null && itemParts(nx.id).some(e => e.midi === currentMidi);
+      if (it.holdGot >= it.holdNeed || movedOn) { lane.pendingHold = null; doHit = true; }
     } else if (playing && fresh && ok && now - attack >= 60) {
       if (wait && holdNeed(it) > 0) { lane.pendingHold = it; it.holdNeed = holdNeed(it); it.holdGot = 0; it.lastOn = now; it.attackAt = attack; }
       else doHit = true;
@@ -2199,7 +2234,7 @@ function laneTick(now) {
     }
     if (doHit) {                                                  // hit!
       it.state = 1; it.hitAt = now; it.hitSongT = lane.songT; lane.hits++; lane.cur++; it.xN = 0; it.xF = 0;
-      lane.lastHitAt = now; lane.lastHitMidi = currentMidi; lane.lastHitSet = new Set(itemParts(it.id).map(e => e.midi));
+      lane.lastHitAt = now; lane.lastHitAttack = it.attackAt ?? attack; lane.lastHitMidi = currentMidi; lane.lastHitSet = new Set(itemParts(it.id).map(e => e.midi));
       lane.bursts.push({ parts: itemParts(it.id), t: now });
       it.err = attackT - it.t;                                    // timing drift, for the take chart
       if (!wait) { grade(attackT - it.t, win); it.grade = lane.lastGrade; it.mult = lane.lastMult; }
@@ -2259,6 +2294,29 @@ function bendFeedback(it, attack, now) {
 /** Is a neighbouring hole sounding along with the target? Looks for its fundamental in the spectrum
  *  (ignoring frequencies that are just overtones of the notes you should be playing). Returns its tab label or null. */
 let specBuf = null;
+/** Double-note tile: which of its holes can be heard right now? The mic's pitch follows the louder one,
+    so the others are checked in the spectrum. A note that is just an overtone of the played one counts as heard
+    (can't be told apart). Returns the set of holes heard. */
+function chordHoles(parts, playedMidi) {
+  const heard = new Set();
+  const main = parts.find(e => e.midi === playedMidi);
+  if (!main) return heard;
+  heard.add(main.hole);
+  if (parts.length < 2 || !analyser) { parts.forEach(e => heard.add(e.hole)); return heard; }
+  const n = analyser.frequencyBinCount;
+  if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
+  analyser.getFloatFrequencyData(specBuf);
+  const hz = ctx.sampleRate / analyser.fftSize;
+  const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; };
+  const f0 = midiToFreq(main.midi), ref = level(f0);
+  for (const e of parts) {
+    if (e === main) continue;
+    const f = midiToFreq(e.midi), r = f / f0;
+    if (r > 1.5 && Math.abs(r - Math.round(r)) < 0.03) { heard.add(e.hole); continue; }   // hidden in an overtone
+    if (level(f) > ref - 12) heard.add(e.hole);   // a real double note is about as loud as the main note
+  }
+  return heard;
+}
 function extraNote(parts) {
   if (!analyser || !parts.length) return null;
   const n = analyser.frequencyBinCount;
@@ -2436,11 +2494,13 @@ function drawLane() {
   const hy = H - HARP_H;
   g.fillStyle = '#c9d1db'; roundRect(g, pad - 4, hy, W - pad * 2 + 8, HARP_H - 6, 10); g.fill();
   g.fillStyle = '#7f8a97'; g.fillRect(pad - 4, hy + 10, W - pad * 2 + 8, 4); g.fillRect(pad - 4, hy + HARP_H - 20, W - pad * 2 + 8, 4);
-  const playingHole = currentMidi != null ? identify(currentMidi, harpMap, prevHole)[0]?.hole : null;
+  const inTile = currentMidi != null ? curParts.find(e => e.midi === currentMidi) : null;
+  const playingHole = inTile ? inTile.hole : currentMidi != null ? identify(currentMidi, harpMap, prevHole)[0]?.hole : null;
+  const chordHeard = lane.chordHeard || new Set();
   for (let h = 1; h <= nH; h++) {
     const x = pad + (h - 1) * colW + colW * 0.18, w = colW * 0.64;
-    const isTarget = curParts.some(e => e.hole === h), isPlaying = playingHole === h;
-    const ok = isPlaying && curParts.some(e => e.midi === currentMidi);
+    const isTarget = curParts.some(e => e.hole === h), isPlaying = playingHole === h || ((inTile || lane.chordAll) && curParts.length > 1 && chordHeard.has(h));
+    const ok = isPlaying && (lane.chordAll ? isTarget : curParts.some(e => e.midi === currentMidi));
     g.fillStyle = ok ? '#3ecf8e' : isPlaying ? '#ef5b5b' : isTarget ? '#ffd54a' : '#14181d';
     roundRect(g, x, hy + 18, w, HARP_H - 42, 4); g.fill();
     g.fillStyle = '#111418'; g.font = `700 ${Math.min(12, colW * 0.35)}px system-ui`; g.textAlign = 'center';
