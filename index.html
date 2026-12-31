@@ -144,7 +144,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v50 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v53 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -232,6 +232,17 @@ details.sub > summary { cursor:pointer; }
       <button id="fsGo" type="button" class="chip" style="flex:1">⏹ Stop</button>
       <button id="fsRestart" type="button" class="chip" style="flex:1">↻ Restart</button>
       <button id="fsExit" type="button" class="chip" style="flex:1">✕ Exit</button>
+    </div>
+    <div id="sndCheck" style="display:none;background:#14181d;border:2px solid #f5b942;border-radius:12px;padding:12px;margin-bottom:6px">
+      <b>🎤 Sound check before you play</b>
+      <p id="scAsk" style="margin:6px 0">Hold one note so the app can check it hears your harp clearly.</p>
+      <div style="height:14px;background:#0b0e12;border-radius:7px;overflow:hidden;position:relative">
+        <div id="scBar" style="height:100%;width:0;background:#ef5b5b;transition:width .08s"></div>
+        <div id="scNeed" style="position:absolute;top:0;bottom:0;width:2px;background:#fff"></div>
+      </div>
+      <p id="scMsg" class="muted" style="margin:6px 0;font-size:.9rem"></p>
+      <p id="scMic" class="muted" style="margin:0 0 6px;font-size:.75rem"></p>
+      <div style="display:flex;gap:6px"><button id="scRetry" type="button" class="chip" style="display:none;flex:1">↻ Try again</button><button id="scCancel" type="button" class="chip" style="flex:1">✕ Cancel</button></div>
     </div>
     <canvas id="lane" style="width:100%;display:block;border-radius:12px;background:#0b0e12"></canvas>
     <canvas id="staff" style="width:100%;display:block;border-radius:12px;background:#f4f1e8;margin-top:8px"></canvas>
@@ -688,7 +699,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v50";
+const APP_VER = "v53";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -792,7 +803,7 @@ function smoothFreq(f) {
      straight notes, and blow and draw reeds differ a little per harp.
      After "Teach the app my tone", these nudge which hole is shown.
    --------------------------------------------------------- */
-let noiseFloor = 0.002;
+let noiseFloor = 0.002, lastRms = 0;
 function noiseTrack(r) { noiseFloor += (r < noiseFloor ? 0.05 : 0.004) * (r - noiseFloor); }
 function gateRms() { return Math.min(0.02, Math.max(SILENCE_RMS, noiseFloor * 2.5)); }
 
@@ -950,6 +961,7 @@ function loop() {
   let sum = 0, peak = 0;
   for (let i = 0; i < buf.length; i++) { const v = buf[i]; sum += v * v; const a = Math.abs(v); if (a > peak) peak = a; }
   const rms = Math.sqrt(sum / buf.length);
+  lastRms = rms;
   const now = performance.now();
   if (peak >= CLIP_LEVEL) clipUntil = now + 1500;
   drawLevel(rms, peak, now < clipUntil);
@@ -1970,7 +1982,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { scOk: () => { soundOkStream = stream; }, chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -2080,11 +2092,60 @@ function micThen(fn) {
     else if (performance.now() - t0 > 10000) { clearInterval(w); micThen.busy = false; $('cand').textContent = 'The microphone did not start. Tap Start listening at the top.'; }
   }, 100);
 }
+/* Sound check: before you play along, the app makes sure it can actually hear your harp
+   (loud enough over the room noise, and the right steady note). If not, you can't start, and it says why. */
+let soundOkStream = null, scTimer = null;
+function soundCheck(target, then) {
+  const box = $('sndCheck'); box.style.display = 'block'; box.scrollIntoView({ block: 'nearest' });
+  const tr = stream && stream.getAudioTracks()[0];
+  $('scMic').textContent = 'Microphone: ' + (tr && tr.label ? tr.label : 'phone mic');
+  $('scAsk').innerHTML = `Play and hold <b>${tabLabel(target)}</b> for about 1 second, at your normal strength.`;
+  $('scRetry').style.display = 'none';
+  const NEED = 12;                     // harp must be at least 12× louder than the room (about 22 dB)
+  $('scNeed').style.left = '60%';
+  let good = 0, last = performance.now(), start = last, best = 0, wrong = 0;
+  clearInterval(scTimer);
+  scTimer = setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000; last = now;
+    const snr = lastRms / Math.max(noiseFloor, 0.0005);
+    best = Math.max(best, snr);
+    const fill = Math.min(100, Math.log(Math.max(1, snr)) / Math.log(NEED) * 60);
+    $('scBar').style.width = fill + '%';
+    const loud = snr >= NEED;
+    const right = currentPitch != null && Math.abs(currentPitch - target.midi) < 0.6;
+    $('scBar').style.background = loud && right ? '#3ecf8e' : loud ? '#f5b942' : '#ef5b5b';
+    if (loud && right) { good += dt; $('scMsg').textContent = `Good, keep holding… ${Math.min(100, Math.round(good * 100))}%`; }
+    else {
+      good = Math.max(0, good - dt * 0.5);
+      if (loud && currentPitch != null) { wrong += dt; $('scMsg').textContent = `Heard ${midiToName(Math.round(currentPitch))}, not ${tabLabel(target)} (${midiToName(target.midi)}). Check the hole and blow/draw.`; }
+      else if (!loud) $('scMsg').textContent = snr > 3 ? 'Something is coming in, but too quiet. Play louder or hold the phone closer (mic at the bottom edge).' : 'Waiting for your harp…';
+    }
+    if (good >= 1) { clearInterval(scTimer); soundOkStream = stream; box.style.display = 'none'; then(); return; }
+    if (now - start > 12000) {
+      clearInterval(scTimer);
+      $('scBar').style.background = '#ef5b5b';
+      $('scMsg').innerHTML = best < 3
+        ? '❌ The app hears almost nothing from your harp. Common causes: <b>Bluetooth earbuds connected</b> (the phone then uses their mic, not the phone\'s; disconnect them or use wired ones), the mic hole covered by your hand or case, or another app using the mic.'
+        : best < NEED ? '❌ Your harp is too quiet compared with the room noise. Hold the phone\'s bottom edge (the mic) about 20–30 cm from the harp, play a bit louder, and turn off fans/TV.'
+        : '❌ Loud enough, but not a clear ' + tabLabel(target) + '. Play just that hole, cleanly, and hold it steady.';
+      $('scRetry').style.display = '';
+    }
+  }, 50);
+  $('scRetry').onclick = () => soundCheck(target, then);
+  $('scCancel').onclick = () => { clearInterval(scTimer); box.style.display = 'none'; };
+}
 function startLane(demo = false) {
   // The phone can cut the mic off after a while (screen off, another app): restart it quietly.
   if (ctx && !demo && stream && stream.getAudioTracks().every(t => t.readyState === 'ended')) { stop(); micThen(() => startLane(demo)); return; }
   if (ctx && ctx.state !== 'running') ctx.resume();
   if (!ctx && !demo) { micThen(() => startLane(demo)); return; }
+  if (!demo && soundOkStream !== stream) {      // new mic session: check the app can hear the harp first
+    const { ids } = practiceItems();
+    if (ids && ids.length) {
+      const parts = itemParts(ids[0]);
+      if (parts.length) { if (lane) stopLane(null, true); soundCheck(parts[0], () => startLane(demo)); return; }
+    }
+  }
   if (guide) stopGuide();
   if (lane) stopLane(null, true);
   lastLaneDemo = demo;
@@ -2216,7 +2277,8 @@ function laneTick(now) {
       : attackT >= it.t - win && attackT <= it.t + Math.max(win, it.len * 0.6);
     // Teaching mode: a note only passes once you've held it long enough. Short notes (under 0.3 s, e.g. a trill)
     // pass on the attack; gaps under 0.2 s (pitch dropouts) don't stop the hold.
-    const holdNeed = x => x.len < 0.3 ? 0 : Math.min(1.2, x.len * 0.75);
+    // v53: no hold requirement: Teaching runs at full speed and only freezes at the line until it hears the note.
+    const holdNeed = x => 0;
     let doHit = false;
     if (wait && lane.pendingHold === it) {
       if (playing) it.lastOn = now;
@@ -2227,7 +2289,7 @@ function laneTick(now) {
       const nx = lane.items[lane.cur + 1];
       const movedOn = !playing && it.holdGot >= it.holdNeed * 0.5 && nx && currentMidi != null && itemParts(nx.id).some(e => e.midi === currentMidi);
       if (it.holdGot >= it.holdNeed || movedOn) { lane.pendingHold = null; doHit = true; }
-    } else if (playing && fresh && ok && now - attack >= 60) {
+    } else if (playing && fresh && ok && now - attack >= 35) {
       if (wait && holdNeed(it) > 0) { lane.pendingHold = it; it.holdNeed = holdNeed(it); it.holdGot = 0; it.lastOn = now; it.attackAt = attack; }
       else doHit = true;
       bendFeedback(it, attack, now);
