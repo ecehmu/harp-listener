@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111418">
+<!-- Only this site's own code may run, and the page may only talk to itself and GitHub's API.
+     This keeps your GitHub token safe from any outside script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="Harp Listener: hear what you play on your harmonica.">
 <title>Harp Listener</title>
 <link rel="manifest" href="manifest.json">
@@ -144,7 +147,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v57 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v58 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -656,6 +659,42 @@ details.sub > summary { cursor:pointer; }
 </div>
 
 <div class="panel group">
+  <details class="grp" id="ghPanel">
+  <summary class="grpsum"><span>🔄 Update the app from your phone</span> <span class="muted grpsub">(upload a new zip straight to your GitHub site · open your repo)</span></summary>
+  <div class="subpanel">
+    <p class="muted" style="margin:0 0 6px">Pick the new <b>harp-listener.zip</b> here and the app puts its files on your GitHub site for you. Your token stays on this phone: it is only ever sent to GitHub, it is left out of backups, and you can remove it any time.</p>
+    <details><summary><b>How to make your token (once, about 2 minutes)</b></summary>
+      <ol style="margin:6px 0;padding-left:20px;font-size:.9rem">
+        <li>Tap <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">this GitHub page</a> (log in if asked).</li>
+        <li><b>Token name:</b> Harp Listener. <b>Expiration:</b> 90 days.</li>
+        <li><b>Repository access:</b> "Only select repositories" → pick your harp-listener repo only.</li>
+        <li><b>Permissions → Repository permissions → Contents:</b> "Read and write". Leave everything else off.</li>
+        <li>Tap <b>Generate token</b>, copy it, paste it below, tap <b>Save</b>.</li>
+      </ol>
+      <p class="muted" style="font-size:.85rem;margin:0">⚠️ Never paste the token in a chat (not even to Claude) or anywhere else. Only here.</p>
+    </details>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <input id="ghRepo" placeholder="yourname/harp-listener" style="flex:2;min-width:160px" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="ghBranch" placeholder="main" style="flex:1;min-width:70px" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <input id="ghDir" placeholder="folder in the repo (leave empty if the files are at the top)" style="width:100%;margin-top:6px" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="ghToken" type="password" placeholder="paste your token here" style="width:100%;margin-top:6px" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <button id="ghSave" type="button" class="chip">💾 Save</button>
+      <button id="ghTest" type="button" class="chip">✔ Test</button>
+      <button id="ghForget" type="button" class="chip">🗑 Remove token</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+      <a id="ghOpenRepo" class="chip" href="#" target="_blank" rel="noopener">📂 Open my repo</a>
+      <a id="ghOpenSite" class="chip" href="#" target="_blank" rel="noopener">🌐 Open my site</a>
+    </div>
+    <label class="chip" style="display:block;text-align:center;margin-top:8px">⬆️ Pick the new zip and upload<input id="ghZip" type="file" style="display:none"></label>
+    <p id="ghMsg" class="muted" style="margin:6px 0 0;white-space:pre-line"></p>
+  </div>
+  </details>
+</div>
+
+<div class="panel group">
   <details class="grp">
   <summary class="grpsum"><span>🎙 Microphone &amp; detection</span> <span class="muted grpsub">(input level, detection settings, tone teaching, what the browser applied)</span></summary>
 <div class="subpanel">
@@ -699,7 +738,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v57";
+const APP_VER = "v58";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -748,7 +787,7 @@ let PitchDetector = null;
 async function loadPitchy() {
   if (PitchDetector) return;
   try {
-    ({ PitchDetector } = await import('https://cdn.jsdelivr.net/npm/pitchy@4.1.0/+esm'));
+    ({ PitchDetector } = await import('./pitchy.js'));
   } catch (e) {
     console.warn('pitchy failed to load, using built-in fallback', e);
   }
@@ -4546,6 +4585,113 @@ applyHarp();
 /* ---------------------------------------------------------
    3i. Service worker (offline + installable)
    --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   Update from the phone: read the zip in the browser and put its files on the user's GitHub repo
+   with their own fine-grained token. The token lives only in this phone's storage (key outside "hl."
+   so backups skip it) and is only sent to api.github.com (the page's security policy allows nothing else).
+   --------------------------------------------------------- */
+const GH_FILES = /^(index\.html|manifest\.json|sw\.js|pitchy\.js|README\.md|icon-[\w-]+\.png)$/;
+function ghCfg() {
+  return { repo: (localStorage.getItem('ghup.repo') || '').trim(), branch: (localStorage.getItem('ghup.branch') || 'main').trim() || 'main',
+           dir: (localStorage.getItem('ghup.dir') || '').trim().replace(/^\/+|\/+$/g, ''), token: localStorage.getItem('ghup.token') || '' };
+}
+function ghShow() {
+  const c = ghCfg();
+  $('ghRepo').value = c.repo; $('ghBranch').value = c.branch === 'main' && !localStorage.getItem('ghup.branch') ? '' : c.branch; $('ghDir').value = c.dir;
+  $('ghToken').value = ''; $('ghToken').placeholder = c.token ? 'token saved on this phone ✓ (paste a new one to replace it)' : 'paste your token here';
+  const ok = /^[\w.-]+\/[\w.-]+$/.test(c.repo);
+  $('ghOpenRepo').href = ok ? `https://github.com/${c.repo}` : 'https://github.com/';
+  const [o, r] = c.repo.split('/');
+  $('ghOpenSite').href = ok ? (r.toLowerCase() === `${o.toLowerCase()}.github.io` ? `https://${r}/` : `https://${o}.github.io/${r}/`) + (c.dir ? c.dir + '/' : '') : location.href;
+}
+const ghMsg = t => { $('ghMsg').textContent = t; };
+async function ghApi(path, opts = {}) {
+  const { token } = ghCfg();
+  const r = await fetch('https://api.github.com' + path, { ...opts, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) } });
+  return r;
+}
+$('ghSave').addEventListener('click', () => {
+  const repo = $('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) { ghMsg('The repo should look like yourname/harp-listener.'); return; }
+  localStorage.setItem('ghup.repo', repo);
+  localStorage.setItem('ghup.branch', $('ghBranch').value.trim() || 'main');
+  localStorage.setItem('ghup.dir', $('ghDir').value.trim());
+  const t = $('ghToken').value.trim();
+  if (t) localStorage.setItem('ghup.token', t);
+  ghShow(); ghMsg('Saved on this phone.' + (t ? ' Tap ✔ Test to check the token.' : ''));
+});
+$('ghForget').addEventListener('click', () => { localStorage.removeItem('ghup.token'); ghShow(); ghMsg('Token removed from this phone. (To cancel it completely, delete it on GitHub too: Settings → Developer settings → Personal access tokens.)'); });
+$('ghTest').addEventListener('click', async () => {
+  const c = ghCfg();
+  if (!c.repo || !c.token) { ghMsg('Fill in your repo and token, then tap Save first.'); return; }
+  ghMsg('Checking…');
+  try {
+    const r = await ghApi(`/repos/${c.repo}`);
+    if (r.status === 401) { ghMsg('❌ GitHub says the token is wrong or expired. Make a new one.'); return; }
+    if (r.status === 404) { ghMsg('❌ GitHub can\'t find that repo with this token. Check the name, and that the token was given access to this repo.'); return; }
+    const j = await r.json();
+    const exp = r.headers.get('github-authentication-token-expiration');
+    const br = await ghApi(`/repos/${c.repo}/branches/${encodeURIComponent(c.branch)}`);
+    ghMsg((j.permissions && j.permissions.push === false ? '⚠️ The token can read this repo but not change it. Set Contents to "Read and write".' : '✅ Token works for ' + j.full_name + '.') +
+      (br.ok ? '' : `\n⚠️ Branch "${c.branch}" not found (your repo's main branch is "${j.default_branch}").`) + (exp ? `\nIt expires: ${exp}.` : ''));
+  } catch (e) { ghMsg('❌ Could not reach GitHub. Are you online?'); }
+});
+/** Read a .zip in the browser (stored or deflate entries). Returns [{name, data: Uint8Array}]. */
+async function readZip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip file');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = [];
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('broken zip');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true),
+          xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const ds = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(ds, ds + csize);
+    let data;
+    if (method === 0) data = raw.slice();
+    else if (method === 8) data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else throw new Error('unsupported zip compression');
+    out.push({ name: name.split('/').pop(), data });
+  }
+  return out;
+}
+const ghB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+$('ghZip').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const c = ghCfg();
+  if (!c.repo || !c.token) { ghMsg('First fill in your repo and token and tap Save (see "How to make your token").'); return; }
+  let files;
+  try { files = (await readZip(await f.arrayBuffer())).filter(x => GH_FILES.test(x.name)); }
+  catch (err) { ghMsg('❌ Could not open that zip: ' + err.message); return; }
+  const idx = files.find(x => x.name === 'index.html');
+  if (!idx) { ghMsg('❌ That zip has no index.html, so it is not a Harp Listener zip.'); return; }
+  const ver = (new TextDecoder().decode(idx.data).match(/const APP_VER = "(v\d+)"/) || [])[1] || '?';
+  // index.html last, so the site only switches to the new version once everything it needs is there.
+  files.sort((a, b) => (a.name === 'index.html') - (b.name === 'index.html') || (a.name === 'sw.js') - (b.name === 'sw.js'));
+  const where = `${c.repo} (branch ${c.branch}${c.dir ? ', folder ' + c.dir : ''})`;
+  if (!confirm(`Upload ${ver} to ${where}?\n\nThis replaces these ${files.length} files:\n${files.map(x => '• ' + x.name).join('\n')}\n\n(You have ${APP_VER} now.)`)) { ghMsg('Cancelled. Nothing was changed.'); return; }
+  let done = 0;
+  try {
+    for (const x of files) {
+      ghMsg(`Uploading ${x.name} (${done + 1}/${files.length})…`);
+      const path = (c.dir ? c.dir + '/' : '') + x.name, enc = path.split('/').map(encodeURIComponent).join('/');
+      const g = await ghApi(`/repos/${c.repo}/contents/${enc}?ref=${encodeURIComponent(c.branch)}`);
+      if (g.status === 401) throw new Error('the token is wrong or expired');
+      const sha = g.ok ? (await g.json()).sha : undefined;
+      const r = await ghApi(`/repos/${c.repo}/contents/${enc}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: `Harp Listener ${ver}: ${x.name}`, content: ghB64(x.data), branch: c.branch, ...(sha ? { sha } : {}) }) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(`${x.name}: ${r.status} ${j.message || ''}`); }
+      done++;
+    }
+    ghMsg(`✅ Uploaded ${ver} (${done} files). GitHub Pages takes about 1–2 minutes to publish. After that, open the app again and it updates itself.`);
+  } catch (err) { ghMsg(`❌ Stopped after ${done} of ${files.length} files: ${err.message}. Nothing is broken: tap upload again to finish.`); }
+});
+ghShow();
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { swReg = reg; }).catch(e => console.warn('SW registration failed', e));
 }
