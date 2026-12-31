@@ -142,12 +142,20 @@ details.sub { margin-top:10px; }
 details.sub > summary { cursor:pointer; }
 .help dt { font-weight:700; margin-top:6px; }
 .help dd { margin:2px 0 0 0; font-size:.85rem; }
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{background:#1a2027;color:var(--fg,#e8edf2);border:2px solid var(--line,#2a323c);border-radius:12px;padding:8px 6px;text-align:left;font:inherit}
+.seg button b{display:block;font-size:.95rem}.seg button small{color:#93a1ad;font-size:.75rem}
+.seg button.on{border-color:#f5b942;background:#2a2412}
+button.go{background:#22b45a;color:#fff;border:0;border-radius:12px;padding:12px;font-size:1.05rem;font-weight:700}
+button.go.stop{background:#ef5b5b}
+#modeTag{font-weight:700;margin:0 0 6px;padding:6px 10px;border-radius:10px;background:#2a2412;border:1px solid #f5b942}
+#modeTag.demo{background:#12243a;border-color:#2f7df6}
 </style>
 </head>
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v58 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v60 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -203,7 +211,27 @@ details.sub > summary { cursor:pointer; }
     <div id="partBtns" style="display:flex;flex-wrap:wrap;gap:4px"></div>
     <label class="muted" style="font-size:.8rem"><input id="partRepeat" type="checkbox"> 🔁 Repeat the chosen part</label>
   </div>
-  <div id="trackRow" style="margin:4px 0 6px;border:1px solid var(--line);border-radius:12px;padding:8px">
+  <p class="muted step">2. Choose how to practise</p>
+  <div id="modeChips" class="seg">
+    <button type="button" data-m="learn"><b>🐢 Teaching</b><small>waits for you</small></button>
+    <button type="button" data-m="arcade"><b>🕹 Arcade</b><small>keeps going, score</small></button>
+    <button type="button" data-m="ear"><b>👂 By ear</b><small>no tiles</small></button>
+    <button type="button" data-m="lights"><b>🎯 Lights</b><small>harp lights up</small></button>
+  </div>
+  <p id="modeHelp" class="muted" style="font-size:.8rem;margin:4px 0 0"></p>
+  <p class="muted step">3. Go</p>
+  <div class="row" style="gap:6px">
+    <button id="playBtn" type="button" class="go" style="flex:2">▶ Play it now</button>
+    <button id="hearBtn" type="button" class="chip" style="flex:1">🔊 Hear it first</button>
+  </div>
+  <div style="display:none">
+    <button id="guideBtn" type="button">🎯 Follow the lights</button>
+    <button id="laneBtn" type="button">🎮 Falling notes</button>
+    <select id="laneMode" aria-label="Falling notes mode">
+      <option value="learn">Teaching</option><option value="arcade">Arcade</option><option value="ear">Play by ear</option>
+    </select>
+  </div>
+  <details class="sub" id="trackFold"><summary>🎵 Play along with the song's recording (mp3)</summary><div id="trackRow" style="margin:4px 0 6px;border:1px solid var(--line);border-radius:12px;padding:8px">
     <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
       <label class="muted" style="font-size:.85rem;flex:1"><input id="trackOn" type="checkbox"> 🎵 Play along with the recording</label>
       <button id="trackLoad" type="button" class="chip">📂 Load mp3</button>
@@ -213,23 +241,13 @@ details.sub > summary { cursor:pointer; }
     <div id="trackMsg" class="muted" style="font-size:.78rem;margin-top:4px"></div>
     <label class="muted" style="display:block;font-size:.78rem;margin-top:2px">Recording volume <input id="trackVol" type="range" min="0" max="100" value="80" style="width:45%;vertical-align:middle"></label>
   </div>
-  <p class="muted step">2. Choose how, then start</p>
-  <div class="row" style="gap:6px">
-    <button id="guideBtn" type="button" class="chip" style="flex:1">🎯 Follow the lights</button>
-    <button id="laneBtn" type="button" class="chip" style="flex:1">🎮 Falling notes</button>
-  </div>
-  <select id="laneMode" class="chip" style="width:100%;margin-top:6px" aria-label="Falling notes mode">
-    <option value="learn">🐢 Teaching: waits for you, gives hints</option>
-    <option value="arcade">🕹 Arcade: keeps going, score, combo, high score</option>
-    <option value="ear">👂 Play by ear: hear a phrase, play it back without tiles</option>
-  </select>
-  <button id="hearBtn" type="button" class="chip" style="width:100%;margin-top:6px">▶ Hear it first (the app plays it with the tiles)</button>
+  </details>
   <div id="laneBox" style="display:none;margin-top:8px">
+    <div id="modeTag"></div>
     <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap" id="laneTop">
       <button id="topGo" type="button" class="chip" style="flex:1">⏹ Stop</button>
       <button id="restartBtn" type="button" class="chip" style="flex:1">↻ Restart</button>
       <button id="fsBtn" type="button" class="chip" style="flex:1">⛶ Full screen</button>
-      <select id="leadSel" class="chip" aria-label="Get-ready time" style="flex:1"><option value="2.5">Get ready 2 s</option><option value="4">Get ready 4 s</option><option value="6">Get ready 6 s</option><option value="10">Get ready 10 s</option></select>
     </div>
     <div id="fsBar" style="display:none;gap:6px;margin-bottom:4px">
       <button id="fsGo" type="button" class="chip" style="flex:1">⏹ Stop</button>
@@ -258,13 +276,13 @@ details.sub > summary { cursor:pointer; }
     <details class="helpBox" style="margin-top:6px">
       <summary>❓ What do the words on screen mean?</summary>
       <dl class="help">
-        <dt>Hold it… 40% / Keep holding</dt><dd>Teaching mode: keep playing the note. It moves on once you've held it long enough (¾ of its length, at most 1.2 s).</dd>
+        <dt>Tiles stopped at the line</dt><dd>Teaching mode: the song waits until it hears the right note, then carries on at full speed.</dd>
         <dt>Held the whole note ✓ / Held 60% of the note</dt><dd>How long you kept the note sounding compared with its full length. 100% = you held it right to the end of the tile.</dd>
         <dt>Perfect / Great / Good timing (+40 ms late, −60 ms early)</dt><dd>Arcade: how close to the line you started the note. Perfect = within 0.07 s, Great = within 0.15 s, Good = later or earlier than that. ms = thousandths of a second.</dd>
         <dt>Missed: too late</dt><dd>Arcade: the tile passed the line and you didn't play it in time.</dd>
         <dt>12 in a row · points ×2</dt><dd>Arcade: notes hit without a miss. Every 8 in a row multiplies your points (up to ×4).</dd>
         <dt>⚡ Instant bend / Slid in</dt><dd>A bend that started already bent, or one that started straight and slid down (slower). Aim for instant.</dd>
-        <dt>"5 also sounded"</dt><dd>A neighbour hole leaked into your note. Teaching just tells you; Arcade removes the Perfect bonus; Strict counts it as a miss.</dd>
+        <dt>"5 is sounding too: play just 4"</dt><dd>The hole right next to yours is sounding too. Teaching waits until the note is clean; Arcade counts a miss. (Turn off in ⚙️ More practice options: Clean notes only.)</dd><dt>"Play both holes: 3 is missing"</dt><dd>A double-note tile: both holes must sound together.</dd>
         <dt>Tile colours</dt><dd>blue = blow, green = draw, pink = draw bend, cyan = blow bend, purple = overblow/overdraw, red = missed. The yellow outline is the note to play now.</dd>
         <dt>The harp under the tiles</dt><dd>yellow = hole to play, green = you're playing the right note, red = you're playing a different note.</dd>
       </dl>
@@ -296,6 +314,7 @@ details.sub > summary { cursor:pointer; }
   <button id="weakBtn" type="button" class="chip" style="width:100%;margin-top:4px;display:none">🎯 Practice my weak spot</button>
   <details class="sub">
     <summary>⚙️ More practice options <span class="muted">(strict mode, loop &amp; speed trainer, speed, metronome, sound of Hear it first)</span></summary>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0">Count-in before the tiles start: <select id="leadSel" class="chip" aria-label="Get-ready time" ><option value="2.5">Get ready 2 s</option><option value="4">Get ready 4 s</option><option value="6">Get ready 6 s</option><option value="10">Get ready 10 s</option></select></label>
   <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Clean notes only: if the hole right next to it also sounds clearly (e.g. 5 leaking into 4), play it again (Arcade: a miss). Holes further away are ignored, they are usually the mic, not you</label>
   <div class="row" style="gap:6px;margin-top:4px;align-items:center">
     <label class="muted" style="font-size:.8rem"><input id="useMine" type="checkbox"> Use <b>my harp's real sound</b></label>
@@ -738,7 +757,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v58";
+const APP_VER = "v60";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -2049,7 +2068,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { fine: (ms) => { const { level, med } = fineSpec(); return [Math.round(med), ...ms.map(m => Math.round(level(midiToFreq(m))))]; }, rms: () => [lastRms, gateRms()], lane: () => lane, scOk: () => { soundOkStream = stream; }, chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { parts: id => itemParts(id), fine: (ms) => { const { level, med } = fineSpec(); return [Math.round(med), ...ms.map(m => Math.round(level(midiToFreq(m))))]; }, rms: () => [lastRms, gateRms()], lane: () => lane, scOk: () => { soundOkStream = stream; }, chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -2116,8 +2135,52 @@ $('bpm').addEventListener('input', e => { bpm = +e.target.value; $('bpmVal').tex
 let latencyMs = +(localStorage.getItem('hl.lat') ?? 90);
 $('lat').value = latencyMs; $('latVal').textContent = latencyMs;
 $('lat').addEventListener('input', e => { latencyMs = +e.target.value; $('latVal').textContent = latencyMs; localStorage.setItem('hl.lat', latencyMs); });
+/* ---- clear path: one mode, one Play button ---- */
+const MODE_HELP = { learn: 'Tiles fall at song speed and stop at the line until you play the right note.',
+  arcade: 'Tiles never stop: hit them in time for points. Misses count, the song keeps going.',
+  ear: 'The app plays a short phrase, you play it back. No tiles.',
+  lights: 'No falling tiles: the next hole lights up yellow on the harp chart above, at your own pace.' };
+let navMode = localStorage.getItem('hl.navMode') || null;
+function setNav(m) {
+  navMode = m; localStorage.setItem('hl.navMode', m);
+  if (m !== 'lights' && $('laneMode').value !== m) { $('laneMode').value = m; $('laneMode').dispatchEvent(new Event('change')); }
+  syncNav();
+}
+function syncNav() {
+  const m = navMode || $('laneMode').value;
+  for (const b of document.querySelectorAll('#modeChips button')) b.classList.toggle('on', b.dataset.m === m);
+  $('modeHelp').textContent = MODE_HELP[m] || '';
+  const busy = (lane && lane.mode !== 'demo') || ear || guide;
+  const pb = $('playBtn'); pb.textContent = busy ? '⏹ Stop' : '▶ Play it now'; pb.classList.toggle('stop', !!busy);
+  $('hearBtn').style.display = (m === 'ear' || m === 'lights') ? 'none' : '';
+  $('topGo').classList.toggle('go', lane?.mode === 'demo'); $('fsGo').classList.toggle('go', lane?.mode === 'demo');
+  const tag = $('modeTag');
+  const modeName = $('laneMode').value === 'arcade' ? '🕹 Arcade' : '🐢 Teaching';
+  tag.style.display = (lane || $('sndCheck').style.display !== 'none') ? '' : 'none';
+  if (!lane) { tag.classList.remove('demo'); tag.textContent = `🎤 Quick sound check, then your turn (${modeName}).`; }
+  else {
+    tag.classList.toggle('demo', lane.mode === 'demo');
+    tag.textContent = lane.mode === 'demo' ? '🔊 Demo: the app is playing. Just listen. Tap ▶ Skip, my turn when ready.'
+      : lane.mode === 'arcade' ? '🕹 Arcade: your turn. Tiles keep going.' : '🐢 Teaching: your turn. Tiles wait for the right note.';
+  }
+}
+document.querySelectorAll('#modeChips button').forEach(b => b.addEventListener('click', () => {
+  const busy = lane || ear || guide; setNav(b.dataset.m);
+  if (busy && b.dataset.m === 'lights') { if (lane) stopLane(); if (ear) stopEar(); }
+}));
+$('playBtn').addEventListener('click', () => {
+  if (lane && lane.mode !== 'demo') { stopLane('⏹ Stopped. Tap ▶ Play it now to go again.'); syncNav(); return; }
+  if (ear) { stopEar(); syncNav(); return; }
+  if (guide) { $('guideBtn').click(); syncNav(); return; }
+  const m = navMode || $('laneMode').value;
+  if (m === 'lights') $('guideBtn').click();
+  else if (lane && lane.mode === 'demo') startLane(false);
+  else $('laneBtn').click();
+  setTimeout(syncNav, 50);
+});
+setInterval(syncNav, 300);
 $('laneMode').value = ({ timed: 'arcade' })[localStorage.getItem('hl.laneMode')] || localStorage.getItem('hl.laneMode') || 'learn';
-$('laneMode').addEventListener('change', e => { localStorage.setItem('hl.laneMode', e.target.value); if (lane) startLane(); if (ear) stopEar(); });
+$('laneMode').addEventListener('change', e => { localStorage.setItem('hl.laneMode', e.target.value); if (navMode !== 'lights') navMode = e.target.value; if (lane) startLane(); if (ear) stopEar(); });
 $('strictOn').checked = localStorage.getItem('hl.strict2') !== '0';      // on by default (v57)
 $('strictOn').addEventListener('change', e => localStorage.setItem('hl.strict2', e.target.checked ? '1' : '0'));
 let best = {};
@@ -2246,7 +2309,7 @@ function startLane(demo = false) {
   lane.pps = Math.max(140, Math.min(320, 42 / typical));
   if (lane.track) { lane.demoT0 = null; trackStart(); }
   if (demo && !lane.track) scheduleDemo(); else if (!demo) startRecording();
-  $('hearBtn').textContent = demo ? '⏹ Stop' : '▶ Hear it first (the app plays it with the tiles)';
+  $('hearBtn').textContent = demo ? '⏹ Stop demo' : '🔊 Hear it first';
   $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes'; $('fsGo').textContent = $('topGo').textContent = demo ? '▶ Skip, my turn' : '⏹ Stop';
   if (!isFs()) setTimeout(() => $('laneBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);   // tiles in view, controls on top
   sizeLane();
@@ -2260,7 +2323,7 @@ function stopLane(msg, keepBox) {
   trackEl.pause();
   const L = lane;
   lane = null; $('laneBtn').textContent = '🎮 Falling notes';
-  $('hearBtn').textContent = '▶ Hear it first (the app plays it with the tiles)';
+  $('hearBtn').textContent = '🔊 Hear it first';
   $('fsGo').textContent = $('topGo').textContent = '▶ Start';
   if (L && L.mode !== 'demo') finishTake(L);
   if (keepBox) return;
@@ -2279,7 +2342,7 @@ function drawEndCard(L, msg) {
   if (L.mode !== 'demo') g.fillText(`${L.hits}/${n} notes (${pct}%)` + (L.mode === 'arcade' ? ` · score ${L.score}` : ''), W / 2, H * 0.36 + 32);
   if (L.bendInstant || L.bendSlid) g.fillText(`bends: ${L.bendInstant || 0} ⚡ instant, ${L.bendSlid || 0} slid in`, W / 2, H * 0.36 + 56);
   g.fillStyle = '#ffd54a'; g.font = '700 15px system-ui';
-  g.fillText(L.mode === 'demo' ? 'Your turn: tap ▶ Start' : 'Tap ↻ Restart to go again', W / 2, H * 0.36 + 88);
+  g.fillText(L.mode === 'demo' ? 'Your turn: tap ▶ Play it now' : 'Tap ↻ Restart to go again', W / 2, H * 0.36 + 88);
 }
 $('laneBtn').addEventListener('click', () => {
   if (ear) { stopEar(); return; }
@@ -2358,7 +2421,9 @@ function laneTick(now) {
     const holdNeed = x => 0;
     // Teaching, tile waiting at the line, sound but no clean note: say which neighbouring hole is in the way.
     if (wait && !playing && reach <= win && analyser && lastRms > gateRms() * 2 && (!lane.flash || now - lane.flash.t > 1200)) {
-      const x = extraNote(tparts);
+      // Ignore notes of the tile before/after: still finishing the last note (G4 of a 4/3 is also -2) is not a leak.
+      const nb = [lane.items[lane.cur - 1], lane.items[lane.cur + 1]].filter(Boolean).flatMap(t => itemParts(t.id));
+      const x = extraNote(tparts, nb.map(e => e.hole), nb.map(e => e.midi));
       const { level, med } = fineSpec();
       if (x && tparts.some(e => level(midiToFreq(e.midi)) > med + 25)) lane.flash = { text: `${x} is sounding too: play just ${tparts.map(tabLabel).join('/')}`, col: '#f5b942', t: now, long: true };
     }
@@ -2413,7 +2478,8 @@ function laneTick(now) {
     const hp = itemParts(h.id);
     if (currentMidi == null || !hp.some(e => e.midi === currentMidi)) continue;
     const near = [lane.items[i - 1], lane.items[i + 1]].filter(Boolean).flatMap(t => itemParts(t.id).map(e => e.hole));
-    const x = extraNote(hp, near); h.xF++; if (x) { h.xN++; h.xName = x; }
+    const nearM = [lane.items[i - 1], lane.items[i + 1]].filter(Boolean).flatMap(t => itemParts(t.id).map(e => e.midi));
+    const x = extraNote(hp, near, nearM); h.xF++; if (x) { h.xN++; h.xName = x; }
   }
   // Advance song time (in wait mode, stop at the line until the note is played).
   const next = lane.items[lane.cur];
@@ -2479,7 +2545,7 @@ function chordHoles(parts, playedMidi) {
   }
   return heard;
 }
-function extraNote(parts, skipHoles = []) {
+function extraNote(parts, skipHoles = [], skipMidis = []) {
   if (!analyser || !parts.length) return null;
   // Fine spectrum (11.7 Hz steps): the fast one smeared a loud -4 into the -5 next to it (false "leak").
   const { level, hz, med } = fineSpec();
@@ -2487,7 +2553,8 @@ function extraNote(parts, skipHoles = []) {
   if (ref < -75) return null;                                   // too quiet to judge
   const holes = new Set(parts.map(e => e.hole)), blow = ['blow', 'blowbend', 'overblow', 'slideblow'].includes(parts[0].tech);
   for (const e of harpMap) {
-    if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || skipHoles.includes(e.hole) || ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
+    if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || skipHoles.includes(e.hole) || skipMidis.includes(e.midi) ||
+        harpMap.some(o => o.midi === e.midi && holes.has(o.hole)) ||   /* same pitch as another note in the wanted holes (G4: -2 = 3 blow) */ ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
     const f = midiToFreq(e.midi);
     if (tgt.some(t => { const r = f / t; return Math.abs(r - Math.round(r)) < 0.04 && Math.round(r) >= 1; })) continue;   // just an overtone
     if (tgt.some(t => Math.abs(f - t) < hz * 2.5)) continue;     // too close to tell apart at this resolution
@@ -3088,7 +3155,7 @@ function demoTick(now, dt) {
   drawLane(); drawStaff();
   const last = lane.items[lane.items.length - 1];
   $('laneScore').textContent = `🔊 Listening: ${lane.cur}/${lane.items.length}`;
-  if (lane.songT > last.t + last.len + 0.5) stopLane('🔊 That\'s how it goes. Now tap 🎮 Falling notes and play it yourself.');
+  if (lane.songT > last.t + last.len + 0.5) stopLane('🔊 That\'s how it goes. Your turn: tap ▶ Play it now.');
 }
 $('hearBtn').addEventListener('click', () => { if (lane?.mode === 'demo') stopLane(); else startLane(true); });
 
@@ -3205,7 +3272,7 @@ $('fsBtn').addEventListener('click', async () => {
 $('fsExit').addEventListener('click', () => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
 // Stop/Start and Restart keep you in full screen.
 $('fsGo').addEventListener('click', () => { if (lane && lane.mode === 'demo') { startLane(false); return; }   // skip the demo: your turn now
-  if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else if ($('laneMode').value === 'ear') startEar(); else startLane(false); });   // Start = you play (Hear it first has its own button)
+  if (lane) stopLane('⏹ Stopped. Tap ▶ Play it now or ↻ Restart.'); else if ($('laneMode').value === 'ear') startEar(); else startLane(false); });   // Start = you play (Hear it first has its own button)
 const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(false); };   // Restart = always your turn   // restarts a running demo; otherwise you play
 $('fsRestart').addEventListener('click', restart);
 $('topGo').addEventListener('click', () => $('fsGo').click());
