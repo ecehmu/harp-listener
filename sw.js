@@ -2,7 +2,7 @@
    - Pre-caches the app shell so it opens offline.
    - Caches the pitchy library from the CDN the first time it loads.
    - Bump CACHE_VERSION whenever you change any file, so phones pick up the update. */
-const CACHE_VERSION = 'harp-listener-v56';
+const CACHE_VERSION = 'harp-listener-v57';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const APP_SHELL = [
 const CDN_HOSTS = ['cdn.jsdelivr.net'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(APP_SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -33,8 +33,9 @@ self.addEventListener('fetch', event => {
   // Our own files: network first (so updates show up), cache as offline fallback.
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
-        .then(res => { const copy = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(req, copy)); return res; })
+      // 'no-store': skip the browser's HTTP cache too (GitHub Pages lets files be cached ~10 min).
+      fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
+        .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(req, copy)); } return res; })
         .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
     );
     return;

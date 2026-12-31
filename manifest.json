@@ -2,6 +2,7 @@
   "name": "Harp Listener",
   "short_name": "Harp Listener",
   "description": "Listens to your harmonica and shows the note you play.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

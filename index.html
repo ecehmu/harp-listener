@@ -144,7 +144,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v56 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v57 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -293,7 +293,7 @@ details.sub > summary { cursor:pointer; }
   <button id="weakBtn" type="button" class="chip" style="width:100%;margin-top:4px;display:none">🎯 Practice my weak spot</button>
   <details class="sub">
     <summary>⚙️ More practice options <span class="muted">(strict mode, loop &amp; speed trainer, speed, metronome, sound of Hear it first)</span></summary>
-  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Strict: an extra note sounding (e.g. 5 leaking into 4) counts as a miss</label>
+  <label class="muted" style="display:block;font-size:.8rem;margin:4px 0"><input id="strictOn" type="checkbox"> Clean notes only: if the hole right next to it also sounds clearly (e.g. 5 leaking into 4), play it again (Arcade: a miss). Holes further away are ignored, they are usually the mic, not you</label>
   <div class="row" style="gap:6px;margin-top:4px;align-items:center">
     <label class="muted" style="font-size:.8rem"><input id="useMine" type="checkbox"> Use <b>my harp's real sound</b></label>
     <button id="recMine" type="button" class="chip" style="flex:1">🎙 Record my harp</button>
@@ -699,7 +699,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v56";
+const APP_VER = "v57";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -984,9 +984,13 @@ function loop() {
   lastRms = rms;
   const now = performance.now();
   if (peak >= CLIP_LEVEL) clipUntil = now + 1500;
-  if (peak === 0) { if (!zeroSince) zeroSince = now; }
+  // Dead mic = the phone says the track is muted or ended (another app took it, notification…).
+  // Plain silence (even exact zeros from a phone's noise gate) is NOT dead: you may just be resting.
+  const trk = stream && stream.getAudioTracks()[0];
+  const dead = !!trk && (trk.muted || trk.readyState === 'ended');
+  if (dead) { if (!zeroSince) zeroSince = now; }
   else { zeroSince = 0; if (micDead) { micDead = false; if (lane) lane.flash = { text: '🎤 Mic is back', col: '#3ecf8e', t: now }; } }
-  if (zeroSince && now - zeroSince > 400) micDead = true;
+  if (zeroSince && now - zeroSince > 300) micDead = true;
   if (micDead && now - zeroSince > 1500 && now - lastRevive > 3000) { lastRevive = now; reviveMic(); }
   drawLevel(rms, peak, now < clipUntil);
 
@@ -2075,8 +2079,8 @@ $('lat').value = latencyMs; $('latVal').textContent = latencyMs;
 $('lat').addEventListener('input', e => { latencyMs = +e.target.value; $('latVal').textContent = latencyMs; localStorage.setItem('hl.lat', latencyMs); });
 $('laneMode').value = ({ timed: 'arcade' })[localStorage.getItem('hl.laneMode')] || localStorage.getItem('hl.laneMode') || 'learn';
 $('laneMode').addEventListener('change', e => { localStorage.setItem('hl.laneMode', e.target.value); if (lane) startLane(); if (ear) stopEar(); });
-$('strictOn').checked = localStorage.getItem('hl.strict') === '1';
-$('strictOn').addEventListener('change', e => localStorage.setItem('hl.strict', e.target.checked ? '1' : '0'));
+$('strictOn').checked = localStorage.getItem('hl.strict2') !== '0';      // on by default (v57)
+$('strictOn').addEventListener('change', e => localStorage.setItem('hl.strict2', e.target.checked ? '1' : '0'));
 let best = {};
 try { best = JSON.parse(localStorage.getItem('hl.best') || '{}'); } catch { best = {}; }
 
@@ -2163,6 +2167,7 @@ function startLane(demo = false) {
   if (ctx && !demo && stream && stream.getAudioTracks().every(t => t.readyState === 'ended')) { stop(); micThen(() => startLane(demo)); return; }
   if (ctx && ctx.state !== 'running') ctx.resume();
   if (!ctx && !demo) { micThen(() => startLane(demo)); return; }
+  if (demo) { clearInterval(scTimer); $('sndCheck').style.display = 'none'; }   // never test the mic while the app itself is playing
   if (!demo && soundOkStream !== stream) {      // new mic session: check the app can hear the harp first
     const { ids } = practiceItems();
     if (ids && ids.length) {
@@ -2203,7 +2208,7 @@ function startLane(demo = false) {
   if (lane.track) { lane.demoT0 = null; trackStart(); }
   if (demo && !lane.track) scheduleDemo(); else if (!demo) startRecording();
   $('hearBtn').textContent = demo ? '⏹ Stop' : '▶ Hear it first (the app plays it with the tiles)';
-  $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes'; $('fsGo').textContent = $('topGo').textContent = '⏹ Stop';
+  $('laneBox').style.display = 'block'; $('laneBtn').textContent = '⏹ Stop falling notes'; $('fsGo').textContent = $('topGo').textContent = demo ? '▶ Skip, my turn' : '⏹ Stop';
   if (!isFs()) setTimeout(() => $('laneBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);   // tiles in view, controls on top
   sizeLane();
   const dpr = devicePixelRatio || 1, st = $('staff');
@@ -2235,7 +2240,7 @@ function drawEndCard(L, msg) {
   if (L.mode !== 'demo') g.fillText(`${L.hits}/${n} notes (${pct}%)` + (L.mode === 'arcade' ? ` · score ${L.score}` : ''), W / 2, H * 0.36 + 32);
   if (L.bendInstant || L.bendSlid) g.fillText(`bends: ${L.bendInstant || 0} ⚡ instant, ${L.bendSlid || 0} slid in`, W / 2, H * 0.36 + 56);
   g.fillStyle = '#ffd54a'; g.font = '700 15px system-ui';
-  g.fillText('Tap ↻ Restart to go again', W / 2, H * 0.36 + 88);
+  g.fillText(L.mode === 'demo' ? 'Your turn: tap ▶ Start' : 'Tap ↻ Restart to go again', W / 2, H * 0.36 + 88);
 }
 $('laneBtn').addEventListener('click', () => {
   if (ear) { stopEar(); return; }
@@ -2312,6 +2317,12 @@ function laneTick(now) {
     // pass on the attack; gaps under 0.2 s (pitch dropouts) don't stop the hold.
     // v53: no hold requirement: Teaching runs at full speed and only freezes at the line until it hears the note.
     const holdNeed = x => 0;
+    // Teaching, tile waiting at the line, sound but no clean note: say which neighbouring hole is in the way.
+    if (wait && !playing && reach <= win && analyser && lastRms > gateRms() * 2 && (!lane.flash || now - lane.flash.t > 1200)) {
+      const x = extraNote(tparts);
+      const { level, med } = fineSpec();
+      if (x && tparts.some(e => level(midiToFreq(e.midi)) > med + 25)) lane.flash = { text: `${x} is sounding too: play just ${tparts.map(tabLabel).join('/')}`, col: '#f5b942', t: now, long: true };
+    }
     let doHit = false;
     if (wait && lane.pendingHold === it) {
       if (playing) it.lastOn = now;
@@ -2359,7 +2370,11 @@ function laneTick(now) {
   for (let i = Math.max(0, lane.cur - 3); i < lane.cur; i++) {
     const h = lane.items[i];
     if (h.state !== 1 || h.extraDone || now - h.hitAt > 350) { if (h.state === 1 && !h.extraDone && now - h.hitAt > 350) finishExtra(h, i); continue; }
-    const x = extraNote(itemParts(h.id)); h.xF++; if (x) { h.xN++; h.xName = x; }
+    // Only judge while you are still ON this note: sliding to the next/previous tile's hole is not a leak.
+    const hp = itemParts(h.id);
+    if (currentMidi == null || !hp.some(e => e.midi === currentMidi)) continue;
+    const near = [lane.items[i - 1], lane.items[i + 1]].filter(Boolean).flatMap(t => itemParts(t.id).map(e => e.hole));
+    const x = extraNote(hp, near); h.xF++; if (x) { h.xN++; h.xName = x; }
   }
   // Advance song time (in wait mode, stop at the line until the note is played).
   const next = lane.items[lane.cur];
@@ -2425,29 +2440,26 @@ function chordHoles(parts, playedMidi) {
   }
   return heard;
 }
-function extraNote(parts) {
+function extraNote(parts, skipHoles = []) {
   if (!analyser || !parts.length) return null;
-  const n = analyser.frequencyBinCount;
-  if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
-  analyser.getFloatFrequencyData(specBuf);
-  const hz = ctx.sampleRate / analyser.fftSize;
-  const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; };
+  // Fine spectrum (11.7 Hz steps): the fast one smeared a loud -4 into the -5 next to it (false "leak").
+  const { level, hz, med } = fineSpec();
   const tgt = parts.map(e => midiToFreq(e.midi)), ref = Math.max(...tgt.map(level));
   if (ref < -75) return null;                                   // too quiet to judge
   const holes = new Set(parts.map(e => e.hole)), blow = ['blow', 'blowbend', 'overblow', 'slideblow'].includes(parts[0].tech);
   for (const e of harpMap) {
-    if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
+    if (e.tech !== (blow ? 'blow' : 'draw') || holes.has(e.hole) || skipHoles.includes(e.hole) || ![...holes].some(h => Math.abs(h - e.hole) === 1)) continue;
     const f = midiToFreq(e.midi);
     if (tgt.some(t => { const r = f / t; return Math.abs(r - Math.round(r)) < 0.04 && Math.round(r) >= 1; })) continue;   // just an overtone
     if (tgt.some(t => Math.abs(f - t) < hz * 2.5)) continue;     // too close to tell apart at this resolution
-    if (level(f) > ref - 18) return tabLabel(e);
+    if (level(f) > ref - 12 && level(f) > med + 25) return tabLabel(e);       // clearly sounding, a real peak
   }
   return null;
 }
 /** After the check window: was an extra note there most of the time? Apply the mode's rule. */
 function finishExtra(h, idx) {
   h.extraDone = true;
-  if (!h.xF || h.xN / h.xF < 0.5) return;
+  if (h.xF < 4 || h.xN / h.xF < 0.6) return;          // enough frames, and most of them              // most of the check time, not one stray frame
   h.extra = true; lane.extras = (lane.extras || 0) + 1;
   const want = itemParts(h.id).map(tabLabel).join('/');
   const now = performance.now();
@@ -2456,7 +2468,7 @@ function finishExtra(h, idx) {
       h.state = 0; h.extraDone = false; lane.hits--; lane.cur = idx; lane.lastHitAt = now;
       for (let k = idx + 1; k < lane.items.length; k++) if (lane.items[k].state === 1) { lane.items[k].state = 0; lane.hits--; }
     } else { h.state = 2; lane.hits--; lane.misses++; lane.combo = 0; }
-    lane.flash = { text: `✗ ${h.xName} also sounded (Strict: counts as a miss)`, col: '#ef5b5b', t: now };
+    lane.flash = { text: lane.mode === 'learn' ? `✗ ${h.xName} sounded too: play just ${want} again` : `✗ ${h.xName} sounded too: miss`, col: '#ef5b5b', t: now, long: true };
   } else if (lane.mode === 'arcade') {
     if (h.grade === 'PERFECT') { lane.score -= 30 * h.mult; lane.perfect--; lane.great++; }
     lane.combo = Math.max(0, lane.combo - 4);
@@ -3153,8 +3165,9 @@ $('fsBtn').addEventListener('click', async () => {
 });
 $('fsExit').addEventListener('click', () => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
 // Stop/Start and Restart keep you in full screen.
-$('fsGo').addEventListener('click', () => { if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else if ($('laneMode').value === 'ear') startEar(); else startLane(false); });   // Start = you play (Hear it first has its own button)
-const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(!!lane && lane.mode === 'demo'); };   // restarts a running demo; otherwise you play
+$('fsGo').addEventListener('click', () => { if (lane && lane.mode === 'demo') { startLane(false); return; }   // skip the demo: your turn now
+  if (lane) stopLane('⏹ Stopped. Tap ▶ Start or ↻ Restart.'); else if ($('laneMode').value === 'ear') startEar(); else startLane(false); });   // Start = you play (Hear it first has its own button)
+const restart = () => { if (ear) { stopEar(); startEar(); return; } startLane(false); };   // Restart = always your turn   // restarts a running demo; otherwise you play
 $('fsRestart').addEventListener('click', restart);
 $('topGo').addEventListener('click', () => $('fsGo').click());
 $('leadSel').value = String(LEAD); if (!$('leadSel').value) $('leadSel').value = '4';
@@ -4534,7 +4547,32 @@ applyHarp();
    3i. Service worker (offline + installable)
    --------------------------------------------------------- */
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { swReg = reg; }).catch(e => console.warn('SW registration failed', e));
+}
+/* Auto-update: an app installed on the home screen is often just resumed, never reloaded, so it kept
+   showing an old version. On opening and every time you come back to it, ask the site which version is
+   live; if it's newer, reload into it, but never in the middle of a song, a demo or a recording. */
+let swReg = null, updatePending = false;
+async function checkForUpdate() {
+  try {
+    const r = await fetch('./index.html?v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const m = (await r.text()).match(/const APP_VER = "(v\d+)"/);
+    if (!m || m[1] === APP_VER) return;
+    swReg?.update().catch(() => {});
+    updatePending = true; reloadIfIdle();
+  } catch (e) { /* offline: keep the current version */ }
+}
+function reloadIfIdle() {
+  if (!updatePending) return;
+  const busy = lane || ear || (cap && cap.rec) || $('sndCheck').style.display === 'block';
+  if (busy) { setTimeout(reloadIfIdle, 3000); return; }
+  $('cand').textContent = 'Updating to the new version…';
+  setTimeout(() => location.reload(), 400);
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+if (false) {
 }
 </script>
 </body>
