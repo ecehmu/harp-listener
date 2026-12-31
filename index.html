@@ -144,7 +144,7 @@ details.sub > summary { cursor:pointer; }
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v53 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v56 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -699,7 +699,7 @@ details.sub > summary { cursor:pointer; }
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v53";
+const APP_VER = "v56";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -884,7 +884,7 @@ function toneFactor(tech, post) {
 /* ---------------------------------------------------------
    3e. Audio engine
    --------------------------------------------------------- */
-let ctx, stream, source, analyser, buf, detector, rafId, wakeLock = null, micReady = false;
+let ctx, stream, source, analyser, specAn = null, buf, detector, rafId, wakeLock = null, micReady = false;
 let lastGood = 0, peakHold = 0, clipUntil = 0;
 /* Note attacks ("onsets"): a jump in loudness (tongue/breath re-attack) or a change of note.
    Repeated notes like -2 -2 -2 only count when you actually play each one again. */
@@ -904,18 +904,34 @@ function setupAnalyser() {
   if (detector) detector.minVolumeDecibels = -50;
 }
 
+const MIC_CONSTRAINTS = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }, video: false };
+/* Dead-mic guard: Android can silently cut the mic off for a few seconds (notification, other app,
+   power saving). The browser then delivers exact zeros. We notice, pause the song, and reconnect. */
+let micDead = false, zeroSince = 0, lastRevive = 0, reviving = false;
+function watchTrack(st) {
+  const t = st.getAudioTracks()[0]; if (!t) return;
+  t.addEventListener('ended', () => { if (stream === st && ctx) reviveMic(); });
+}
+async function reviveMic() {
+  if (reviving || !ctx) return; reviving = true;
+  try {
+    if (ctx.state !== 'running') await ctx.resume();
+    const ns = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+    const old = stream, oldSrc = source, wasOk = soundOkStream === old;
+    stream = ns; watchTrack(ns);
+    source = ctx.createMediaStreamSource(ns);
+    source.connect(analyser); if (specAn) source.connect(specAn); if (cap.sp) source.connect(cap.sp);
+    try { oldSrc.disconnect(); } catch (e) {}
+    old.getTracks().forEach(t => t.stop());
+    if (wasOk) soundOkStream = ns;     // same session: no new sound check needed
+  } catch (e) { console.warn('mic revive failed', e); }
+  reviving = false;
+}
 async function start() {
   setStatus('Asking for the microphone…');
   // All browser "voice" processing OFF: it distorts pitch and level.
-  stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: false,
-      noiseSuppression: false,
-      autoGainControl: false,
-      channelCount: 1,
-    },
-    video: false,
-  });
+  stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+  watchTrack(stream);
   ctx = new AudioContext({ latencyHint: 'interactive' });
   await ctx.resume();
   await loadPitchy();
@@ -923,6 +939,10 @@ async function start() {
   analyser = ctx.createAnalyser();
   analyser.smoothingTimeConstant = 0;
   source.connect(analyser);          // NOT connected to speakers: no feedback
+  // A second, finer spectrum (11.7 Hz per step at 48 kHz) only for double notes:
+  // neighbour notes like E5/F5 are only 40 Hz apart, too close for the fast pitch window.
+  specAn = ctx.createAnalyser(); specAn.fftSize = 4096; specAn.smoothingTimeConstant = 0;
+  source.connect(specAn);
   setupAnalyser();
 
   showAppliedSettings(stream.getAudioTracks()[0]);
@@ -964,6 +984,10 @@ function loop() {
   lastRms = rms;
   const now = performance.now();
   if (peak >= CLIP_LEVEL) clipUntil = now + 1500;
+  if (peak === 0) { if (!zeroSince) zeroSince = now; }
+  else { zeroSince = 0; if (micDead) { micDead = false; if (lane) lane.flash = { text: '🎤 Mic is back', col: '#3ecf8e', t: now }; } }
+  if (zeroSince && now - zeroSince > 400) micDead = true;
+  if (micDead && now - zeroSince > 1500 && now - lastRevive > 3000) { lastRevive = now; reviveMic(); }
   drawLevel(rms, peak, now < clipUntil);
 
   // --- pitch ---
@@ -1982,7 +2006,7 @@ for (const id of ['scaleSel', 'posSel', 'genOB']) $(id).addEventListener('change
 });
 fillPracticeSelect();
 // Handy for checking things from the browser console: hlDebug.scaleItems('blues', 2)
-window.hlDebug = { scOk: () => { soundOkStream = stream; }, chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
+window.hlDebug = { fine: (ms) => { const { level, med } = fineSpec(); return [Math.round(med), ...ms.map(m => Math.round(level(midiToFreq(m))))]; }, rms: () => [lastRms, gateRms()], lane: () => lane, scOk: () => { soundOkStream = stream; }, chordLv: (ms) => { const n = analyser.frequencyBinCount; const sb = new Float32Array(n); analyser.getFloatFrequencyData(sb); const hz = ctx.sampleRate / analyser.fftSize; return [analyser.fftSize, analyser.smoothingTimeConstant, ...ms.map(m => { const b = Math.round(midiToFreq(m) / hz); return Math.round(Math.max(sb[b-1], sb[b], sb[b+1])); })]; }, acResult: (l, p) => acResult(l, p), capInfo: () => ({ sp: !!cap.sp, take: cap.take ? cap.take.length : null, len: cap.takeLen, ring: cap.w, st: ctx && ctx.state }), cur: () => ({ p: currentPitch, m: currentMidi, c: document.getElementById("cand").textContent }), track: () => ({ at: trackEl.currentTime, want: lane && lane.track ? trackTime() : null, paused: trackEl.paused, rate: trackEl.playbackRate }), tone: () => tone, tonePost: () => tonePost(), noise: () => noiseFloor, gate: () => gateRms(), octaveGuard: f => octaveGuard(f), toneData: () => toneData, harpVoice, scaleItems: (...a) => scaleItems(...a), practiceItems: () => practiceItems(), map: () => harpMap };
 
 const HOLD_TO_PASS = 200;    // ms the right note must be held
 let guide = null;            // { seq, i, since, hits, start }
@@ -2242,25 +2266,34 @@ function laneTick(now) {
     // Two holes at once often give NO clear pitch at all (two equal notes confuse the pitch tracker).
     // Then look straight at the spectrum: are all the tile's notes there, about equally loud?
     if (!single && tparts.length > 1 && analyser && currentMidi == null) {
-      const n = analyser.frequencyBinCount;
-      if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
-      analyser.getFloatFrequencyData(specBuf);
-      const hz = ctx.sampleRate / analyser.fftSize;
-      const lv = tparts.map(e => { const b = Math.round(midiToFreq(e.midi) / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; });
+      const { level, med } = fineSpec();
+      const lv = tparts.map(e => level(midiToFreq(e.midi)));
       const mx = Math.max(...lv);
-      if (mx > -60 && lv.every(v => v > mx - 12)) { playing = true; lane.chordAll = true; lane.chordHeard = new Set(tparts.map(e => e.hole)); }
+      // No OTHER harp note may be clearly louder (E5 played is not F5), unless it is just an overtone.
+      const louder = harpMap.some(e => !tparts.some(t => t.midi === e.midi) && level(midiToFreq(e.midi)) > mx + 3 &&
+        !tparts.some(t => { const r = midiToFreq(e.midi) / midiToFreq(t.midi); return Math.abs(r - Math.round(r)) < 0.03; }));
+      // Must be real tones, not noise: the room must be clearly louder than its quiet level, and each note
+      // must stand out as a sharp peak well above the typical spectrum level (a knock or breath is flat).
+      const tonal = !louder && lv.every(v => v > med + 20 && v > mx - 20);
+      if (mx > -55 && lastRms > gateRms() * 2 && tonal) { if (!it.chordSince) it.chordSince = now; playing = now - it.chordSince >= 90; lane.chordAll = true; lane.chordHeard = new Set(tparts.map(e => e.hole)); }
+      else it.chordSince = 0;
     }
     if (single && tparts.length > 1) {
       const heard = chordHoles(tparts, currentMidi);
       lane.chordHeard = heard;
       if (heard.size < new Set(tparts.map(e => e.hole)).size) {
-        playing = false;
+        playing = false; it.chordSince = 0;
         it.chordMiss = (it.chordMiss || 0) + 1;
         if (it.chordMiss > 8 && (!lane.flash || now - lane.flash.t > 900)) {
           const miss = tparts.filter(e => !heard.has(e.hole)).map(tabLabel).join(' + ');
           lane.flash = { text: `Play both holes: ${miss} is missing`, col: '#f5b942', t: now };
         }
-      } else it.chordMiss = 0;
+      } else {
+        it.chordMiss = 0;
+        // Both holes must keep sounding for 90 ms: the burst of an attack can briefly light up every note.
+        if (!it.chordSince) it.chordSince = now;
+        if (now - it.chordSince < 90) playing = false;
+      }
     }
     // When did you START this note? Normally the last loudness attack or note change. But when the note you
     // are on belonged to the tile you just hit (a repeat like -2 -2, or a chord like -2/-1 where the pitch
@@ -2330,7 +2363,9 @@ function laneTick(now) {
   }
   // Advance song time (in wait mode, stop at the line until the note is played).
   const next = lane.items[lane.cur];
-  lane.songT += dt;
+  if (micDead) {                                                  // phone cut the mic: freeze, don't count misses
+    if (!lane.flash || now - lane.flash.t > 500) lane.flash = { text: '🎤 The phone cut off the mic. Paused, reconnecting…', col: '#ef5b5b', t: now, long: true };
+  } else lane.songT += dt;
   if (wait && next) {                                              // Learn: the next tile waits at the line,
     const cap = next.t + (lane.pendingHold === next ? next.holdGot : 0);   // and only slides on while you hold it
     if (lane.songT > cap) lane.songT = cap;
@@ -2359,23 +2394,34 @@ let specBuf = null;
 /** Double-note tile: which of its holes can be heard right now? The mic's pitch follows the louder one,
     so the others are checked in the spectrum. A note that is just an overtone of the played one counts as heard
     (can't be told apart). Returns the set of holes heard. */
+/** Fine spectrum, read at most once per frame. level(f) = dB at a frequency; med = typical (median) level. */
+let fineBuf = null, fineAt = -1, fineMed = -200;
+function fineSpec() {
+  const an = specAn || analyser, n = an.frequencyBinCount, now = performance.now();
+  if (!fineBuf || fineBuf.length !== n) fineBuf = new Float32Array(n);
+  if (now - fineAt > 8) {
+    an.getFloatFrequencyData(fineBuf); fineAt = now;
+    const hz0 = ctx.sampleRate / an.fftSize, lo = Math.round(150 / hz0), hi = Math.round(4000 / hz0);
+    const v = Array.from(fineBuf.subarray(lo, hi)).filter(isFinite).sort((a, b) => a - b);
+    fineMed = v.length ? v[v.length >> 1] : -200;
+  }
+  const hz = ctx.sampleRate / an.fftSize;
+  const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n && isFinite(fineBuf[k])) m = Math.max(m, fineBuf[k]); return m; };
+  return { level, med: fineMed, hz };
+}
 function chordHoles(parts, playedMidi) {
   const heard = new Set();
   const main = parts.find(e => e.midi === playedMidi);
   if (!main) return heard;
   heard.add(main.hole);
   if (parts.length < 2 || !analyser) { parts.forEach(e => heard.add(e.hole)); return heard; }
-  const n = analyser.frequencyBinCount;
-  if (!specBuf || specBuf.length !== n) specBuf = new Float32Array(n);
-  analyser.getFloatFrequencyData(specBuf);
-  const hz = ctx.sampleRate / analyser.fftSize;
-  const level = f => { const b = Math.round(f / hz); let m = -200; for (let k = b - 1; k <= b + 1; k++) if (k > 0 && k < n) m = Math.max(m, specBuf[k]); return m; };
+  const { level, med } = fineSpec();
   const f0 = midiToFreq(main.midi), ref = level(f0);
   for (const e of parts) {
     if (e === main) continue;
     const f = midiToFreq(e.midi), r = f / f0;
     if (r > 1.5 && Math.abs(r - Math.round(r)) < 0.03) { heard.add(e.hole); continue; }   // hidden in an overtone
-    if (level(f) > ref - 12) heard.add(e.hole);   // a real double note is about as loud as the main note
+    if (level(f) > ref - 20 && level(f) > med + 20) heard.add(e.hole);   // one hole is often quieter on a real harp   // a real double note: about as loud, and a real peak
   }
   return heard;
 }
