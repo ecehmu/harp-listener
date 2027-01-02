@@ -156,7 +156,7 @@ button.go.stop{background:#ef5b5b}
 <body>
 
 <!-- ======================= 2. Markup ======================= -->
-<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v64 · Practice+</span></h1>
+<h1>🎵 Harp Listener <span class="muted" style="font-weight:400">v66 · Practice+</span></h1>
 
 <div class="panel">
   <button id="startBtn" type="button">Start listening</button>
@@ -759,7 +759,7 @@ button.go.stop{background:#ef5b5b}
 
 <!-- ======================= 3. Script ======================= -->
 <script type="module">
-const APP_VER = "v64";
+const APP_VER = "v66";
 /* ---------------------------------------------------------
    3a. Config
    The detection range will come from the selected harp's
@@ -1958,7 +1958,7 @@ function rateItems(r) {
   let dens;
   if (r.times && r.times.length) { const d = r.times[r.times.length - 1].t - r.times[0].t; dens = d > 0 ? n / d : 1; }
   else dens = n / ((r.beats || ids.map(() => 1)).reduce((a, b) => a + b, 0) * 60 / 80);   // untimed: at 80 bpm
-  const sc = 1 + 4 * bend / n + 8 * ob / n + 1.2 * chord / n + 0.6 * jump / n + 0.8 * sw / n + 0.45 * Math.max(0, dens - 1.5) + (n > 80 ? 0.3 : 0);
+  const sc = 1 + (bend ? 0.6 + 2.2 * Math.min(1, 2.5 * bend / n) : 0) + 8 * ob / n + 1.2 * chord / n + 0.6 * jump / n + 0.8 * sw / n + 0.45 * Math.max(0, dens - 1.5) + (n > 80 ? 0.3 : 0);
   return Math.max(1, Math.min(5, Math.round(sc)));
 }
 const diffBadge = lv => lv ? `<span class="diff" title="Overall difficulty worked out by the app">📊 ${'●'.repeat(lv)}${'○'.repeat(5 - lv)} ${DIFF_NAMES[lv]}</span>` : '';
@@ -2043,8 +2043,10 @@ function parseTab(text) {
     if (pending) { tokens.push({ sec: pending }); pending = null; }
     tokens.push(...words);
   }
+  let endAt = null;
   for (let raw of tokens) {
     if (typeof raw === 'object') { sections.push({ name: raw.sec, start: ids.length }); continue; }
+    const em = raw.match(/^end@(\d+(?:\.\d+)?)$/i); if (em) { endAt = +em[1]; continue; }   // "end@18" = when the last note stops
     // optional timing: "-4'@12.35" = starts 12.35 s into the recording the tab was timed to
     const tm = raw.match(/@(\d+(?:\.\d+)?)$/); if (tm) raw = raw.slice(0, tm.index);
     const dots = (raw.match(/\.+$/) || [''])[0].length;
@@ -2054,7 +2056,7 @@ function parseTab(text) {
   }
   // Timed tab: every note has @time. Length = until the next note (at most 1.5 s).
   if (ids.length && at.every(t => t != null)) {
-    const times = at.map((t, i) => ({ t, len: i + 1 < at.length ? Math.max(0.08, Math.min(1.5, at[i + 1] - t - 0.02)) : 0.5 }));
+    const times = at.map((t, i) => ({ t, len: i + 1 < at.length ? Math.max(0.08, Math.min(1.5, at[i + 1] - t - 0.02)) : endAt != null && endAt > t ? Math.min(4, endAt - t) : 0.5 }));
     return { ids, beats, bad, times, timed: true, sections };
   }
   return { ids, beats, bad, sections };
